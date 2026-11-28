@@ -274,6 +274,7 @@ export class GameEngine extends BaseGameEngine {
 			setFlag: (flag) => get().setFlag(flag),
 			getRuns: (key) => get().interactionRuns[key] ?? 0,
 			recordRun: (key) => get().recordRun(key),
+			isBeaten: (uid) => !!get().beatenEncounters[uid],
 			getPlacements: () => get().runtimePlacements,
 			setPlacements: (placements) => get().setRuntimePlacements(placements),
 			getParty: () => get().party,
@@ -299,29 +300,35 @@ export class GameEngine extends BaseGameEngine {
 				}
 				return true
 			},
-			startEncounter: (groups, barrier) => {
+			startEncounter: (groups, barrier, { keepOnWin, fleeText }) => {
 				const zone = get().currentZone
 				const encounter = zone && combatEngine.buildSetEncounter(zone, groups)
 				if (!encounter) return
 				this.unbindWorldInput?.()
 				get().setEncounter(encounter)
 				combatEngine.enterCombat((outcome) => {
-					// Winning clears the barrier. Fleeing rolls the highest
-					// `removalChance` of its groups ([Combat 5]): on a success the
-					// barrier leaves, otherwise it stays for another try.
+					// Winning marks the barrier beaten and clears it, unless it is
+					// kept (a nest to search, DATA-MODEL.md 10). Fleeing rolls the
+					// highest `removalChance` of its groups ([Combat 5]): on a
+					// success the barrier leaves, otherwise it stays for another
+					// try. A kept barrier is the monsters' home, so they never
+					// wander off it: only a win clears the way to what it holds.
 					const g = useGameStore.getState()
 					const monsters = useContentStore.getState().monsters
 					const chance = Math.max(
 						0,
 						...groups.map((grp) => monsters.get(grp.defId)?.removalChance ?? 0),
 					)
-					const leaves = outcome === 'fled' && Math.random() * 100 < chance
-					if (outcome === 'won' || leaves) {
+					const leaves =
+						outcome === 'fled' && !keepOnWin && Math.random() * 100 < chance
+					if (outcome === 'won') g.markBeaten(barrier.uid)
+					if ((outcome === 'won' && !keepOnWin) || leaves) {
 						g.setRuntimePlacements(
 							removePlacement(g.runtimePlacements, barrier.pos, barrier.uid),
 						)
 					}
 					if (leaves) g.addLog('> The monsters give up and wander off.')
+					else if (outcome === 'fled' && fleeText) g.addLog(`> ${fleeText}`)
 					this.enterWorldMode()
 				})
 			},

@@ -63,6 +63,8 @@ interface GameState {
 	flags: Record<string, FlagValue>
 	/** Times each interaction has run, keyed `uid:interactionId` (see `runKey`). */
 	interactionRuns: Record<string, number>
+	/** Placement uids whose set encounter has been won (DATA-MODEL.md 10). */
+	beatenEncounters: Record<string, true>
 	logs: string[]
 	/** How many of the newest logs came from the last command (highlighted). */
 	latestLogCount: number
@@ -75,6 +77,7 @@ interface GameState {
 	startCommand: () => void
 	setFlag: (flag: string, value?: FlagValue) => void
 	recordRun: (key: string) => void
+	markBeaten: (uid: string) => void
 	clearActionQueue: () => void
 	damageCharacter: (id: string, damage: number) => void
 	queueAction: (action: QueuedAction) => void
@@ -128,6 +131,7 @@ export const useGameStore = create<GameState>((set) => ({
 	isMapLoading: false,
 	flags: {},
 	interactionRuns: {},
+	beatenEncounters: {},
 	logs: [],
 	latestLogCount: 0,
 	newCommand: true,
@@ -162,6 +166,11 @@ export const useGameStore = create<GameState>((set) => ({
 				...state.interactionRuns,
 				[key]: (state.interactionRuns[key] ?? 0) + 1,
 			},
+		})),
+
+	markBeaten: (uid) =>
+		set((state) => ({
+			beatenEncounters: { ...state.beatenEncounters, [uid]: true },
 		})),
 
 	clearActionQueue: () => set({ actionQueue: [] }),
@@ -238,6 +247,7 @@ export const useGameStore = create<GameState>((set) => ({
 			movePrompt: null,
 			flags: {},
 			interactionRuns: {},
+			beatenEncounters: {},
 			runtimePlacements: {},
 			zoneRuntimes: {},
 			entryStack: [],

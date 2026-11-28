@@ -48,6 +48,8 @@ export interface InteractionHost {
 	setFlag: (flag: string) => void
 	getRuns: (key: string) => number
 	recordRun: (key: string) => void
+	/** Whether this placement's set encounter has been won (DATA-MODEL.md 10). */
+	isBeaten: (uid: string) => boolean
 	getPlacements: () => PlacementMap
 	setPlacements: (placements: PlacementMap) => void
 	getParty: () => PlayerCharacter[]
@@ -57,12 +59,14 @@ export interface InteractionHost {
 	/** The current zone's difficulty configuration, for rolling qualifiers. */
 	getDifficulty: () => DifficultyConfig | undefined
 	/**
-	 * Starts a set encounter ([Combat 7]). The barrier placement is removed
-	 * when the party wins; a flee leaves it where it is.
+	 * Starts a set encounter ([Combat 7]). A win marks the barrier placement
+	 * beaten and removes it, unless `keepOnWin`; a flee leaves it where it is
+	 * and shows `fleeText` (DATA-MODEL.md 10).
 	 */
 	startEncounter: (
 		groups: EncounterGroup[],
 		barrier: { pos: Position; uid: string },
+		options: { keepOnWin?: boolean; fleeText?: string },
 	) => void
 	/**
 	 * A random encounter space's roll ([Combat 12]): the difficulty
@@ -244,6 +248,11 @@ export class InteractionEngine {
 				return this.isFlagSet(host, condition.flag)
 			case 'FLAG_NOT_SET':
 				return !this.isFlagSet(host, condition.flag)
+			// The placement the interaction is on ([Currency 17]).
+			case 'ENCOUNTER_BEATEN':
+				return host.isBeaten(placement.uid)
+			case 'ENCOUNTER_NOT_BEATEN':
+				return !host.isBeaten(placement.uid)
 			case 'HAS_ITEM': {
 				let wanted: { itemId?: string; amount?: number }
 				if (condition.custom) {
@@ -368,12 +377,15 @@ export class InteractionEngine {
 				const value = action.slot
 					? placement.customValues?.[action.slot]
 					: undefined
-				const groups = value?.type === 'SPAWN_MONSTER' ? value.groups : []
-				if (!groups?.length) {
+				if (value?.type !== 'SPAWN_MONSTER' || !value.groups?.length) {
 					console.warn('[Interaction] SPAWN_MONSTER has no groups')
 					return
 				}
-				host.startEncounter(groups, { pos, uid: placement.uid })
+				host.startEncounter(
+					value.groups,
+					{ pos, uid: placement.uid },
+					{ keepOnWin: value.keepOnWin, fleeText: value.fleeText },
+				)
 				return
 			}
 			default:
