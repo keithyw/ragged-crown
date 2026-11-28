@@ -15,6 +15,7 @@ import {
 	type CombatActionType,
 	type MonsterGroup,
 	type PlayerCharacter,
+	type PoolItem,
 	type QueuedAction,
 } from '@/types'
 import {
@@ -33,6 +34,8 @@ import {
 	type HandSlot,
 } from '@/utils/equipment'
 import { addCurrency, currencyText } from '@/utils/currency'
+import { buildPool } from '@/utils/inventory'
+import { rollLootTable } from '@/utils/loot'
 import { isDown, statusesOf, withStatus } from '@/utils/status'
 import {
 	encounterCandidates,
@@ -55,6 +58,8 @@ export class CombatEngine {
 	private pendingAttacks: QueuedAction[] = []
 	// The monster that downed the last party member to fall ([Combat 26]).
 	private lastKiller: string | null = null
+	/** What the beaten monsters' loot tables rolled, handed out after the fight. */
+	private loot: PoolItem[] = []
 
 	public enterCombat(onExitCombat?: (outcome: 'won' | 'fled') => void): void {
 		if (onExitCombat) {
@@ -529,6 +534,10 @@ export class CombatEngine {
 		store.addLog('> Victory! All enemies are dead.')
 		this.grantXp()
 		this.grantCurrency()
+		this.loot = this.rollMonsterLoot()
+		if (this.loot.length > 0) {
+			store.addLog('> The monsters left something behind.')
+		}
 		store.addLog('> Press [ENTER] to return to exploration...')
 		this.unbindInput?.()
 		this.unbindInput = inputManager.registerHandler((key) => {
@@ -592,6 +601,28 @@ export class CombatEngine {
 		store.addLog(`> The party collects ${currencyText(total)}.`)
 		const gains = useGameStore.getState().combatGains
 		if (gains) store.setCombatGains({ ...gains, currency: total })
+	}
+
+	/**
+	 * Individual treasure (DATA-MODEL.md 10): each beaten monster's loot
+	 * table, rolled once per monster, merged into give menu lines.
+	 */
+	private rollMonsterLoot(): PoolItem[] {
+		const store = useGameStore.getState()
+		const content = useContentStore.getState()
+		const ctx = {
+			tables: content.lootTables,
+			items: content.items,
+			config: zoneLoaderService.configFor(store.currentZone),
+		}
+		const lines: PoolItem[] = []
+		for (const group of store.encounter?.groups ?? []) {
+			for (const m of group.monsters) {
+				const tableId = content.monsters.get(m.templateId)?.lootTableId
+				if (tableId) lines.push(...rollLootTable(tableId, ctx))
+			}
+		}
+		return buildPool(lines, content.items)
 	}
 
 	private evaluateCombatOutcome(): void {
@@ -757,6 +788,14 @@ export class CombatEngine {
 		store.setScreen('WORLD_MAP')
 		store.clearActionQueue()
 		this.onExitCombat?.('won')
+		// What the monsters left goes into the give menu, on the map; what
+		// nobody takes is left on the party's cell. Nothing rolled, no menu.
+		const loot = this.loot
+		this.loot = []
+		if (loot.length > 0) {
+			const pos = useGameStore.getState().playerPosition
+			useGameStore.getState().setGivePool({ pos, items: loot })
+		}
 	}
 
 	public flee(): void {

@@ -28,7 +28,25 @@ const QUALITY_CHANCES: [Quality, number][] = [
 	['superior', 10],
 ]
 
-export const rollQuality = (rand: Rand = Math.random): Quality => {
+export const rollQuality = (
+	rand: Rand = Math.random,
+	weights?: Partial<Record<Quality, number>>,
+): Quality => {
+	// A difficulty configuration's own odds (DATA-MODEL.md 10): each quality's
+	// weight over the total; a quality left out never comes up. With none set
+	// (or all 0), the standard chances below.
+	const weighted = QUALITY_CHANCES.map(
+		([q]) => [q, weights?.[q] ?? 0] as [Quality, number],
+	).filter(([, w]) => w > 0)
+	const total = weighted.reduce((sum, [, w]) => sum + w, 0)
+	if (total > 0) {
+		let pick = rand() * total
+		for (const [quality, w] of weighted) {
+			pick -= w
+			if (pick < 0) return quality
+		}
+		return weighted[weighted.length - 1][0]
+	}
 	const roll = rand() * 100
 	let running = 0
 	for (const [quality, chance] of QUALITY_CHANCES) {
@@ -104,7 +122,7 @@ export const completeQualifiers = (
 	const material =
 		authored?.material ?? rollMaterial(def.kind, def.type ?? '', config, rand)
 	return {
-		quality: authored?.quality ?? rollQuality(rand),
+		quality: authored?.quality ?? rollQuality(rand, config?.qualityWeights),
 		...(material && { material }),
 	}
 }

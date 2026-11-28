@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ItemDef, MonsterDef, TileDef } from '@shared/types'
+import type { ItemDef, LootDoc, MonsterDef, TileDef } from '@shared/types'
 import type { Sprite } from '@/types'
 import { contentSource, type StoredDoc } from '@/services/ContentSource'
 import type { EntityDef } from '@/utils/content'
@@ -13,6 +13,8 @@ interface ContentStore {
 	/** Objects and portals share the `entities` collection. */
 	entities: ById<EntityDef>
 	monsters: ById<MonsterDef>
+	/** Item pools and loot tables (DATA-MODEL.md 10), told apart by `kind`. */
+	lootTables: ById<LootDoc>
 	isLoaded: boolean
 	loadDefs: () => Promise<void>
 }
@@ -26,21 +28,25 @@ export const useContentStore = create<ContentStore>((set) => ({
 	sprites: new Map(),
 	entities: new Map(),
 	monsters: new Map(),
+	lootTables: new Map(),
 	isLoaded: false,
 	loadDefs: async () => {
-		const [tiles, items, entities, monsters, sprites] = await Promise.all([
-			contentSource.getAll<TileDef>('tile_defs'),
-			contentSource.getAll<ItemDef>('items'),
-			contentSource.getAll<EntityDef>('entities'),
-			contentSource.getAll<MonsterDef>('monsters'),
-			contentSource.getAll<Sprite>('sprites'),
-		])
+		const [tiles, items, entities, monsters, sprites, lootTables] =
+			await Promise.all([
+				contentSource.getAll<TileDef>('tile_defs'),
+				contentSource.getAll<ItemDef>('items'),
+				contentSource.getAll<EntityDef>('entities'),
+				contentSource.getAll<MonsterDef>('monsters'),
+				contentSource.getAll<Sprite>('sprites'),
+				contentSource.getAll<LootDoc>('loot_tables'),
+			])
 		set({
 			tiles: byId(tiles),
 			items: byId(items),
 			sprites: byId(sprites),
 			entities: byId(entities),
 			monsters: byId(monsters),
+			lootTables: byId(lootTables),
 			isLoaded: true,
 		})
 	},

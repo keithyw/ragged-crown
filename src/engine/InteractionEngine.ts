@@ -56,6 +56,8 @@ export interface InteractionHost {
 	setParty: (party: PlayerCharacter[]) => void
 	/** Opens the menu that hands out the items of a GIVE_ITEM interaction. */
 	openGivePool: (pos: Position, items: PoolItem[]) => void
+	/** Rolls a loot table into give menu lines (DATA-MODEL.md 10). */
+	rollLoot: (tableId: string) => PoolItem[]
 	/** The current zone's difficulty configuration, for rolling qualifiers. */
 	getDifficulty: () => DifficultyConfig | undefined
 	/**
@@ -386,6 +388,19 @@ export class InteractionEngine {
 					{ pos, uid: placement.uid },
 					{ keepOnWin: value.keepOnWin, fleeText: value.fleeText },
 				)
+				return
+			}
+			// A lair's treasure: its placement's table, into the give menu with
+			// the interaction's other gives (DATA-MODEL.md 10).
+			case 'GIVE_LOOT': {
+				const value = action.slot
+					? placement.customValues?.[action.slot]
+					: undefined
+				if (value?.type !== 'GIVE_LOOT' || !value.tableId) {
+					console.warn('[Interaction] GIVE_LOOT has no table')
+					return
+				}
+				gives.push(...host.rollLoot(value.tableId))
 				return
 			}
 			default:

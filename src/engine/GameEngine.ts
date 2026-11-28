@@ -18,7 +18,12 @@ import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
 import { useDialogStore } from '@/store/useDialogStore'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
-import type { CharacterSheetContext, Position, SaveGameDocument } from '@/types'
+import type {
+	CharacterSheetContext,
+	PoolItem,
+	Position,
+	SaveGameDocument,
+} from '@/types'
 import type { Currency, Qualifiers, TileDef } from '@shared/types'
 import {
 	addCurrency,
@@ -43,6 +48,7 @@ import {
 	receiveItem,
 	removeFromInventory,
 	removePlacement,
+	rollLootTable,
 	slotOf,
 	thingToMove,
 	unequip,
@@ -265,6 +271,16 @@ export class GameEngine extends BaseGameEngine {
 		}
 	}
 
+	/** A loot table rolled in the current zone (DATA-MODEL.md 10). */
+	private rollLoot(tableId: string): PoolItem[] {
+		const content = useContentStore.getState()
+		return rollLootTable(tableId, {
+			tables: content.lootTables,
+			items: content.items,
+			config: zoneLoaderService.configFor(useGameStore.getState().currentZone),
+		})
+	}
+
 	/** The game state the interaction engine reads and changes, read fresh each call. */
 	private interactionHost(): InteractionHost {
 		const get = () => useGameStore.getState()
@@ -280,6 +296,7 @@ export class GameEngine extends BaseGameEngine {
 			getParty: () => get().party,
 			setParty: (party) => get().setParty(party),
 			openGivePool: (pos, items) => get().setGivePool({ pos, items }),
+			rollLoot: (tableId) => this.rollLoot(tableId),
 			getDifficulty: () => zoneLoaderService.configFor(get().currentZone),
 			rollRandomEncounter: () => {
 				const zone = get().currentZone
