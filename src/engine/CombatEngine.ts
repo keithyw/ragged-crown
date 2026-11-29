@@ -777,6 +777,8 @@ export class CombatEngine {
 		}
 
 		// Round Cleanup & Transition Check
+		// A round is a minute on the clock ([Time 14]).
+		store.passTime(1)
 		this.evaluateCombatOutcome()
 	}
 
