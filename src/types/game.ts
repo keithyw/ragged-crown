@@ -29,6 +29,9 @@ export type GetPrompt = { all?: boolean } & (
 export type MovePrompt =
 	{ step: 'direction' } | { step: 'push'; pos: { x: number; y: number } }
 
+/** The "rest" command's prompt away from a bed ([Time 12]): which food to eat. */
+export type RestPrompt = { step: 'food' }
+
 /** The "talk" command's prompt ([Game 25]): a direction, or Space for the player's own cell. No character is chosen. */
 export type TalkPrompt = { step: 'direction' }
 

@@ -1,9 +1,10 @@
-import type { Placement, Zone } from '@shared/types'
+import type { ItemDef, Placement, Zone } from '@shared/types'
 import { lookupPlacementDef, type DefLookup } from './content'
+import { removeFromInventory } from './inventory'
 import { thingToMove } from './moving'
 import { statusesOf } from './status'
 import { REST_MINUTES } from './time'
-import type { PlayerCharacter } from '@/types'
+import type { FoodChoice, PlayerCharacter } from '@/types'
 
 // Resting ([Time 7], tools DATA-MODEL.md section 11.1).
 
@@ -59,3 +60,46 @@ export const restedParty = (party: PlayerCharacter[]): PlayerCharacter[] =>
 			? c
 			: { ...c, hp: { ...c.hp, current: c.hp.max } },
 	)
+
+/**
+ * Every pile of food the party carries ([Time 12]), in party order and then
+ * inventory order. A dead member's pack counts: it is still with the party.
+ */
+export const partyFood = (
+	party: PlayerCharacter[],
+	items: Map<string, Pick<ItemDef, 'name' | 'isFood'>>,
+): FoodChoice[] =>
+	[...party]
+		.sort((a, b) => a.order - b.order)
+		.flatMap((c) =>
+			(c.inventory ?? []).flatMap((e) => {
+				const def = items.get(e.itemId)
+				if (!def?.isFood) return []
+				return [
+					{
+						memberId: c.id,
+						memberName: c.name,
+						uid: e.uid,
+						itemName: def.name,
+						quantity: e.quantity ?? 1,
+					},
+				]
+			}),
+		)
+
+/** The character with one fewer from a pile; the last one takes the pile with it. */
+export const eatOne = (
+	character: PlayerCharacter,
+	uid: string,
+): PlayerCharacter => {
+	const entry = character.inventory?.find((e) => e.uid === uid)
+	if (!entry) return character
+	const quantity = entry.quantity ?? 1
+	if (quantity <= 1) return removeFromInventory(character, uid)
+	return {
+		...character,
+		inventory: character.inventory?.map((e) =>
+			e.uid === uid ? { ...e, quantity: quantity - 1 } : e,
+		),
+	}
+}

@@ -13,6 +13,6 @@ export const WORLD_COMMANDS: CommandHelp[] = [
 	{ keys: 'Shift + G', label: 'Get all (the items on top, then a direction)' },
 	{ keys: 'T', label: 'Talk (to a person or object, then a direction)' },
 	{ keys: 'M', label: 'Move (pick a thing, then push it one space)' },
-	{ keys: 'R', label: 'Rest (8 hours, where allowed)' },
+	{ keys: 'R', label: 'Rest (8 hours; eats food away from a bed)' },
 	{ keys: 'C', label: 'Character sheet' },
 ]

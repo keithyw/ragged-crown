@@ -80,6 +80,15 @@ export type EquipmentSlot =
  */
 export type Equipment = Partial<Record<EquipmentSlot, string>>
 
+/** A pile of food someone in the party carries, for the rest prompt ([Time 12]). */
+export interface FoodChoice {
+	memberId: string
+	memberName: string
+	uid: string // the inventory entry
+	itemName: string
+	quantity: number
+}
+
 /** An item waiting to be handed out by a GIVE_ITEM interaction ([Game 17]). */
 export interface PoolItem {
 	itemId: string

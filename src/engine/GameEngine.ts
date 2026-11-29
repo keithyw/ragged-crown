@@ -34,6 +34,7 @@ import {
 	canRestAt,
 	cellKey,
 	completeQualifiers,
+	eatOne,
 	encounterChance,
 	equip,
 	findPortalAt,
@@ -44,6 +45,7 @@ import {
 	isOnRestableBed,
 	itemRun,
 	lookupPlacementDef,
+	partyFood,
 	placementWeight,
 	pushLimit,
 	qualifiedName,
@@ -481,10 +483,9 @@ export class GameEngine extends BaseGameEngine {
 	}
 
 	/**
-	 * The rest command ([Time 7]): 8 hours and healing where the zone or a bed
-	 * allows it, otherwise a refusal, which costs a minute like any other. Away
-	 * from a bed an encounter can interrupt it ([Time 13]): only the hours up to
-	 * then pass, nobody heals and the rest doesn't resume.
+	 * The rest command ([Time 7]), where the zone or a bed allows it. A bed
+	 * rests straight away; anywhere else it takes food, so this asks which
+	 * ([Time 12]). A refusal costs a minute like any other.
 	 */
 	public rest(): void {
 		const store = useGameStore.getState()
@@ -493,29 +494,66 @@ export class GameEngine extends BaseGameEngine {
 		const { x, y } = store.playerPosition
 		const stack = store.runtimePlacements[cellKey(x, y)] ?? []
 		const defs = useContentStore.getState()
-		if (!canRestAt(zone, stack, defs)) {
+		const onBed = isOnRestableBed(stack, defs)
+		const problem = !canRestAt(zone, stack, defs)
+			? "You can't rest here."
+			: !onBed && partyFood(store.party, defs.items).length === 0
+				? "You can't rest without food."
+				: undefined
+		if (problem) {
 			store.passTime(1)
-			store.addLog("> You can't rest here.")
+			store.addLog(`> ${problem}`)
 			return
 		}
-		if (!isOnRestableBed(stack, defs)) {
-			const tile = defs.tiles.get(zone.terrain[y][x]) as TileDef
-			const interrupted = restInterruption(
-				() => EncounterService.shouldTriggerEncounter(tile, zone),
-				() => combatEngine.generateEncounter(zone, tile),
-			)
-			if (interrupted) {
-				const { hour, encounter } = interrupted
-				store.passTime(hour * 60)
-				store.addLog(
-					`> The party's rest is interrupted after ${hour} hour${hour > 1 ? 's' : ''}!`,
-				)
-				this.unbindWorldInput?.()
-				store.setEncounter(encounter)
-				combatEngine.enterCombat(() => this.enterWorldMode())
-				return
-			}
+		if (onBed) {
+			this.completeRest()
+			return
 		}
+		store.setRestPrompt({ step: 'food' })
+	}
+
+	/**
+	 * The rest command away from a bed, step two ([Time 12]): the party eats one
+	 * of the food at `index` in `partyFood`, then rests. An encounter can
+	 * interrupt it ([Time 13]): only the hours up to then pass, nobody heals,
+	 * the rest doesn't resume and the food is gone.
+	 */
+	public restWithFood(index: number): void {
+		const store = useGameStore.getState()
+		store.setRestPrompt(null)
+		const zone = store.currentZone
+		const defs = useContentStore.getState()
+		const food = partyFood(store.party, defs.items)[index]
+		if (!zone || !food) return
+		store.setParty(
+			store.party.map((c) =>
+				c.id === food.memberId ? eatOne(c, food.uid) : c,
+			),
+		)
+		store.addLog(`> The party eats ${food.memberName}'s ${food.itemName}.`)
+		const { x, y } = store.playerPosition
+		const tile = defs.tiles.get(zone.terrain[y][x]) as TileDef
+		const interrupted = restInterruption(
+			() => EncounterService.shouldTriggerEncounter(tile, zone),
+			() => combatEngine.generateEncounter(zone, tile),
+		)
+		if (!interrupted) {
+			this.completeRest()
+			return
+		}
+		const { hour, encounter } = interrupted
+		store.passTime(hour * 60)
+		store.addLog(
+			`> The party's rest is interrupted after ${hour} hour${hour > 1 ? 's' : ''}!`,
+		)
+		this.unbindWorldInput?.()
+		store.setEncounter(encounter)
+		combatEngine.enterCombat(() => this.enterWorldMode())
+	}
+
+	/** An undisturbed rest: the full time passes and the party heals. */
+	private completeRest(): void {
+		const store = useGameStore.getState()
 		store.passTime(REST_MINUTES)
 		// Read again: passing time may have aged the party.
 		store.setParty(restedParty(useGameStore.getState().party))
