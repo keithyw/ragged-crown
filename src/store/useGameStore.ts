@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { withStatus } from '@/utils/status'
 import { yearsBetween } from '@/utils/time'
 import type {
 	ActiveEncounter,
@@ -85,7 +84,6 @@ interface GameState {
 	markBeaten: (uid: string) => void
 	passTime: (minutes: number) => void
 	clearActionQueue: () => void
-	damageCharacter: (id: string, damage: number) => void
 	queueAction: (action: QueuedAction) => void
 	resetPlanning: () => void
 	setActiveCharacter: (id: number) => void
@@ -197,22 +195,6 @@ export const useGameStore = create<GameState>((set) => ({
 		}),
 
 	clearActionQueue: () => set({ actionQueue: [] }),
-
-	damageCharacter: (id: string, damage: number) =>
-		set((state) => ({
-			party: state.party.map((p) => {
-				if (p.id !== id) return p
-				const nextHp = Math.max(0, p.hp.current - damage)
-				return {
-					...p,
-					hp: { ...p.hp, current: nextHp },
-					statuses:
-						nextHp === 0
-							? withStatus(p.statuses ?? [], 'dead')
-							: (p.statuses ?? []),
-				}
-			}),
-		})),
 
 	queueAction: (action) =>
 		set((state) => ({

@@ -36,7 +36,8 @@ import {
 import { addCurrency, currencyText } from '@/utils/currency'
 import { buildPool } from '@/utils/inventory'
 import { rollLootTable } from '@/utils/loot'
-import { isDown, statusesOf, withStatus } from '@/utils/status'
+import { rollToWake, takeHit, wakeAll } from '@/utils/awaken'
+import { hasStatus, isDown, withStatus } from '@/utils/status'
 import {
 	encounterCandidates,
 	pickWeighted,
@@ -83,7 +84,14 @@ export class CombatEngine {
 		const first = store.party.findIndex(
 			(p, i) => i >= store.activeCharacter && !isDown(p),
 		)
-		if (first >= 0) store.setActiveCharacter(first)
+		if (first < 0) {
+			// Everyone left is asleep: there is nothing to plan, but the round
+			// still runs ([Status 3]).
+			store.setCombatPhase('CONFIRMATION')
+			this.bindConfirmationInputs()
+			return
+		}
+		store.setActiveCharacter(first)
 		this.bindPlanningInputs()
 	}
 
@@ -500,16 +508,20 @@ export class CombatEngine {
 
 	private resolveMonsterAttack(m: ActiveMonster, initiative: number): void {
 		const store = useGameStore.getState()
-		const livingMembers = store.party.filter((p) => !isDown(p))
+		// Sleepers and the unconscious can be targeted too ([Status 3]).
+		const livingMembers = store.party.filter((p) => !hasStatus(p, 'dead'))
 		if (livingMembers.length === 0) return
 		const target =
 			livingMembers[Math.floor(Math.random() * livingMembers.length)]
 		// The def's base damage ([Monsters 7]); the old flat 1d4 if it is gone.
 		const roll = useContentStore.getState().monsters.get(m.templateId)
 			?.damage ?? { count: 1, die: 4 }
+		// A helpless target takes every die at its highest ([Status 3]).
+		const helpless =
+			hasStatus(target, 'asleep') || hasStatus(target, 'unconscious')
 		let damage = 0
 		for (let i = 0; i < roll.count; i++) {
-			damage += Math.floor(Math.random() * roll.die) + 1
+			damage += helpless ? roll.die : Math.floor(Math.random() * roll.die) + 1
 		}
 		// The target's defense rating takes points off the hit ([Combat 16]).
 		damage = mitigate(
@@ -520,10 +532,17 @@ export class CombatEngine {
 		store.addLog(
 			`> [${initiative}] ${m.name} hits ${target.name} for ${damage} damage!`,
 		)
-		store.damageCharacter(target.id, damage)
+		const { character, outcome } = takeHit(target, damage)
+		store.setParty(store.party.map((p) => (p.id === target.id ? character : p)))
 
-		if (target.hp.current - damage <= 0) {
+		if (outcome === 'woke') store.addLog(`> ${target.name} wakes up!`)
+		if (outcome === 'killed') {
 			store.addLog(`> ${target.name} is killed by ${m.name}!`)
+		}
+		if (outcome === 'unconscious') {
+			store.addLog(`> ${target.name} falls unconscious!`)
+		}
+		if (outcome === 'killed' || outcome === 'unconscious') {
 			this.lastKiller = m.name
 		}
 	}
@@ -532,6 +551,7 @@ export class CombatEngine {
 		const store = useGameStore.getState()
 		store.setCombatPhase('POST_COMBAT')
 		store.addLog('> Victory! All enemies are dead.')
+		this.wakeSleepers()
 		this.grantXp()
 		this.grantCurrency()
 		this.loot = this.rollMonsterLoot()
@@ -549,9 +569,16 @@ export class CombatEngine {
 		})
 	}
 
+	/** Everyone still asleep wakes when the encounter ends ([Status 3]). */
+	private wakeSleepers(): void {
+		const store = useGameStore.getState()
+		store.setParty(wakeAll(store.party))
+	}
+
 	/**
 	 * The encounter's XP, summed over its monsters and divided among the
-	 * characters still up; a fallen character gets no share ([Combat 15]).
+	 * living characters, the unconscious included; the dead get no share
+	 * ([Combat 15], [Status 3]).
 	 */
 	private grantXp(): void {
 		const store = useGameStore.getState()
@@ -559,14 +586,16 @@ export class CombatEngine {
 			store.encounter,
 			useContentStore.getState().monsters,
 		)
-		const survivors = store.party.filter((p) => !isDown(p))
+		const survivors = store.party.filter((p) => !hasStatus(p, 'dead'))
 		const share = xpShare(total, survivors.length)
 		if (share === 0) {
 			store.setCombatGains({ xpEach: 0, recipients: [] })
 			return
 		}
 		store.setParty(
-			store.party.map((p) => (isDown(p) ? p : { ...p, xp: p.xp + share })),
+			store.party.map((p) =>
+				hasStatus(p, 'dead') ? p : { ...p, xp: p.xp + share },
+			),
 		)
 		for (const p of survivors) store.addLog(`> ${p.name} gains ${share} XP.`)
 		store.setCombatGains({
@@ -576,12 +605,15 @@ export class CombatEngine {
 	}
 
 	/**
-	 * What the beaten monsters carried, shared among the living characters,
-	 * each share rounded up ([Currency 12]). A flee never gets here.
+	 * What the beaten monsters carried, shared among the living, conscious
+	 * characters, each share rounded up ([Currency 12], [Status 3]). A flee
+	 * never gets here.
 	 */
 	private grantCurrency(): void {
 		const store = useGameStore.getState()
-		const living = store.party.filter((p) => !statusesOf(p).includes('dead'))
+		const living = store.party.filter(
+			(p) => !hasStatus(p, 'dead') && !hasStatus(p, 'unconscious'),
+		)
 		const share = currencyShare(
 			encounterCurrency(store.encounter, useContentStore.getState().monsters),
 			living.length,
@@ -641,17 +673,28 @@ export class CombatEngine {
 			return
 		}
 
-		// Check Wipe
-		const partyWiped = store.party.every((p) => isDown(p))
+		// Check Wipe: a party that is only asleep fights on ([Status 3]).
+		const partyWiped = store.party.every(
+			(p) => hasStatus(p, 'dead') || hasStatus(p, 'unconscious'),
+		)
 		if (partyWiped) {
 			this.transitionToGameOver()
 			return
 		}
 
-		// Continue to next round
+		// Continue to next round. Each sleeper rolls to wake first, so one who
+		// does can be given a command ([Status 3]).
+		this.rollSleepers()
 		store.clearActionQueue()
 		store.setActiveCharacter(0)
 		this.startPlanning()
+	}
+
+	private rollSleepers(): void {
+		const store = useGameStore.getState()
+		const { party, woken } = rollToWake(store.party)
+		store.setParty(party)
+		for (const p of woken) store.addLog(`> ${p.name} wakes up!`)
 	}
 
 	/**
@@ -805,6 +848,7 @@ export class CombatEngine {
 		this.cleanup()
 		store.setEncounter(null)
 		store.setScreen('WORLD_MAP')
+		this.wakeSleepers()
 		store.addLog('> You fled from combat!')
 		this.onExitCombat?.('fled')
 	}

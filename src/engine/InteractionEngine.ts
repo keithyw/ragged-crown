@@ -29,7 +29,7 @@ import {
 import { addCurrency } from '@/utils/currency'
 import { completeQualifiers, qualifiedName } from '@/utils/qualifiers'
 import { CURRENCIES } from '@/constants'
-import { isDown } from '@/utils/status'
+import { hasStatus, isDown } from '@/utils/status'
 import { applyStatChange, type ModifyAttribute } from '@/utils/stats'
 import {
 	failureMessage,
@@ -641,9 +641,13 @@ export class InteractionEngine {
 	): PlayerCharacter[] {
 		const standing = party.filter((c) => !isDown(c))
 		if (action.target === 'party') {
-			// A downed member can't be hurt or healed by a current-HP change.
+			// A downed member can't be hurt or healed by a current-HP change,
+			// except that healing reaches the unconscious ([Status 3]).
 			const isCurrentHp = action.attribute === 'hp' && action.bar !== 'max'
-			return isCurrentHp ? standing : party
+			if (!isCurrentHp) return party
+			return action.amount > 0
+				? party.filter((c) => !isDown(c) || hasStatus(c, 'unconscious'))
+				: standing
 		}
 		const first = standing[0] ?? party[0]
 		return first ? [first] : []

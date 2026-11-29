@@ -14,7 +14,10 @@ export const STATUS_ABBR: Record<Status, string> = {
 	unconscious: 'UNC',
 }
 
-/** A holder of any of these takes no turn ([Combat 21]). */
+/**
+ * A holder of any of these takes no turn ([Combat 21]). Sleepers and the
+ * unconscious can still be targeted; only the dead can't ([Status 3]).
+ */
 export const DISABLING_STATUSES: readonly Status[] = [
 	'dead',
 	'asleep',

@@ -2,8 +2,8 @@ import type { Currency, Qualifiers } from '@shared/types'
 
 /**
  * A condition on a character or monster ([Combat 21]). Several can be held at
- * once. Only `dead` is set by anything yet; asleep and unconscious are data
- * waiting for what causes them.
+ * once. An interrupted rest puts characters to sleep and an attack can leave
+ * one unconscious ([Status 3]); monsters only ever die.
  */
 export type Status = 'dead' | 'asleep' | 'unconscious'
 export type ClassType = 'Fighter' | 'Mage' | 'Cleric' | 'Rogue' | 'Paladin'

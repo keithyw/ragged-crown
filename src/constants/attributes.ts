@@ -32,6 +32,21 @@ const SCORE_BONUS: ModifierTable = [
 	[18, 4], // 18 and up
 ]
 
+/**
+ * The percentage chance, by speed, that a sleeper wakes and that a character
+ * brought to 0 hp is left unconscious instead of dying ([Status 3], tools
+ * DATA-MODEL.md section 12.1). Starting guesses.
+ */
+const AWAKEN_CHANCE: ModifierTable = [
+	[1, 40], // 1-3
+	[4, 50], // 4-6
+	[7, 60], // 7-11
+	[12, 70], // 12-14
+	[15, 80], // 15-16
+	[17, 90], // 17
+	[18, 100], // 18 and up
+]
+
 export const ATTRIBUTE_EFFECTS = {
 	strength: {
 		/** Added to a party attack's damage ([Attributes 2]). */
@@ -48,5 +63,7 @@ export const ATTRIBUTE_EFFECTS = {
 	speed: {
 		/** Added to a character's initiative, on top of the base ([Attributes 3]). */
 		initiative: SCORE_BONUS,
+		/** Percent chance to wake, or to fall unconscious and not die. */
+		awaken: AWAKEN_CHANCE,
 	},
 } as const satisfies Record<string, Record<string, ModifierTable>>

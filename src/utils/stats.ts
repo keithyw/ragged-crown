@@ -2,6 +2,7 @@ import type { Action, CharacterStat } from '@shared/types'
 import type { Attributes, PlayerCharacter } from '@/types'
 import { ATTRIBUTE_EFFECTS, DEFAULT_HP } from '@/constants'
 import type { ModifierTable } from '@/constants'
+import { hasStatus, withoutStatus } from './status'
 
 export type ModifyAttribute = Extract<Action, { type: 'MODIFY_ATTRIBUTE' }>
 
@@ -30,6 +31,26 @@ export interface StatChange {
  * the game has no home for yet: `level`.
  */
 export const applyStatChange = (
+	character: PlayerCharacter,
+	action: ModifyAttribute,
+): StatChange | undefined => {
+	const change = changeStat(character, action)
+	if (!change) return change
+	// Any healing brings an unconscious character round ([Status 3]).
+	const next = change.character
+	if (!hasStatus(character, 'unconscious') || next.hp.current <= 0) {
+		return change
+	}
+	return {
+		character: {
+			...next,
+			statuses: withoutStatus(next.statuses ?? [], 'unconscious'),
+		},
+		message: `${change.message} ${next.name} comes round.`,
+	}
+}
+
+const changeStat = (
 	character: PlayerCharacter,
 	action: ModifyAttribute,
 ): StatChange | undefined => {

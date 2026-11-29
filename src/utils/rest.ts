@@ -2,7 +2,7 @@ import type { ItemDef, Placement, Zone } from '@shared/types'
 import { lookupPlacementDef, type DefLookup } from './content'
 import { removeFromInventory } from './inventory'
 import { thingToMove } from './moving'
-import { statusesOf } from './status'
+import { hasStatus, withoutStatus } from './status'
 import { REST_MINUTES } from './time'
 import type { FoodChoice, PlayerCharacter } from '@/types'
 
@@ -51,15 +51,20 @@ export const restInterruption = <T>(
 
 /**
  * The party after a rest: every living character back to full hit points, for
- * now (this will come to scale). The dead get nothing until they are raised.
- * Spell points will recover too, but not yet.
+ * now (this will come to scale). An unconscious one comes round with 1 hit
+ * point and a sleeper wakes ([Status 3]). The dead get nothing until they are
+ * raised. Spell points will recover too, but not yet.
  */
 export const restedParty = (party: PlayerCharacter[]): PlayerCharacter[] =>
-	party.map((c) =>
-		statusesOf(c).includes('dead')
-			? c
-			: { ...c, hp: { ...c.hp, current: c.hp.max } },
-	)
+	party.map((c) => {
+		if (hasStatus(c, 'dead')) return c
+		const current = hasStatus(c, 'unconscious') ? 1 : c.hp.max
+		const statuses = withoutStatus(
+			withoutStatus(c.statuses ?? [], 'unconscious'),
+			'asleep',
+		)
+		return { ...c, hp: { ...c.hp, current }, statuses }
+	})
 
 /**
  * Every pile of food the party carries ([Time 12]), in party order and then

@@ -3,7 +3,7 @@ import type { PlayerCharacter, Position } from '@/types'
 import { cellKey, lookupPlacementDef, type DefLookup } from './content'
 import { carryLimit } from './inventory'
 import type { PlacementMap } from './placements'
-import { statusesOf } from './status'
+import { hasStatus } from './status'
 
 // Pushing things around the map ([Game 31], tools DATA-MODEL.md section 9).
 
@@ -49,12 +49,12 @@ export const placementWeight = (
 }
 
 /**
- * What the party can push: every living member's carry limit added together,
- * whatever they are already carrying.
+ * What the party can push: the carry limit of every living, conscious member
+ * added together, whatever they are already carrying.
  */
 export const pushLimit = (party: PlayerCharacter[]): number =>
 	party
-		.filter((p) => !statusesOf(p).includes('dead'))
+		.filter((p) => !hasStatus(p, 'dead') && !hasStatus(p, 'unconscious'))
 		.reduce((sum, p) => sum + carryLimit(p), 0)
 
 /**

@@ -25,6 +25,7 @@ export const EncounterActionsSection = ({
 	const currentCharacter = party ? party[activeCharacter] : null
 	const encounter = useGameStore((state) => state.encounter)
 	const subPhase = useGameStore((state) => state.subPhase)
+	const hasActions = useGameStore((state) => state.actionQueue.length > 0)
 
 	return (
 		<div className='flex items-center justify-between rounded border border-slate-800 bg-slate-900 p-2'>
@@ -119,7 +120,10 @@ export const EncounterActionsSection = ({
 			{combatPhase === 'CONFIRMATION' && (
 				<div className='flex items-center justify-between text-xs'>
 					<span className='font-bold text-emerald-400'>
-						&gt; All actions queued. Confirm round?
+						&gt;{' '}
+						{hasActions
+							? 'All actions queued. Confirm round?'
+							: 'Nobody is awake. Run the round?'}
 					</span>
 					<div className='flex gap-2'>
 						<span className='rounded bg-emerald-600 px-3 py-1 font-bold text-slate-950'>

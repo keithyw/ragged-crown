@@ -37,10 +37,12 @@ import {
 	eatOne,
 	encounterChance,
 	equip,
+	fallAsleep,
 	findPortalAt,
 	fitsInInventory,
 	gatherCurrency,
 	generateSaveGameId,
+	hasStatus,
 	heldCurrencies,
 	isOnRestableBed,
 	itemRun,
@@ -404,8 +406,16 @@ export class GameEngine extends BaseGameEngine {
 			partyNumber - 1
 		]
 		if (!member) return
-		store.setOpenPrompt(null)
+		// A refused try costs a minute too ([Time 3]).
 		store.passTime(1)
+		// The dead and unconscious can't open ([Status 3]); the prompt stays
+		// open for someone else.
+		if (hasStatus(member, 'dead') || hasStatus(member, 'unconscious')) {
+			const state = hasStatus(member, 'dead') ? 'dead' : 'unconscious'
+			store.addLog(`> ${member.name} is ${state}!`)
+			return
+		}
+		store.setOpenPrompt(null)
 		this.interactiveEngine.trigger(
 			'OPEN',
 			pos,
@@ -546,6 +556,12 @@ export class GameEngine extends BaseGameEngine {
 		store.addLog(
 			`> The party's rest is interrupted after ${hour} hour${hour > 1 ? 's' : ''}!`,
 		)
+		// Whoever fails the awaken roll starts the fight asleep ([Status 3]).
+		const caught = fallAsleep(useGameStore.getState().party)
+		store.setParty(caught)
+		for (const c of caught) {
+			if (hasStatus(c, 'asleep')) store.addLog(`> ${c.name} is still asleep!`)
+		}
 		this.unbindWorldInput?.()
 		store.setEncounter(encounter)
 		combatEngine.enterCombat(() => this.enterWorldMode())
