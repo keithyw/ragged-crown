@@ -13,6 +13,9 @@ export const DEFAULT_SP = 0
  * ([Combat 22]). Characters created after the tutorial zones start at 0.
  */
 export const STARTING_XP = -500
+/** A new character's age is rolled between these, inclusive ([Time 10]). */
+export const STARTING_AGE_MIN = 15
+export const STARTING_AGE_MAX = 18
 /** What initiative starts from, for characters and monsters ([Combat 17]). */
 export const BASE_INITIATIVE = 6
 export const MIN_STAT = 1

@@ -1,6 +1,11 @@
 import { CharacterStorageService } from '@/services'
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
-import { DEFAULT_ATTRIBUTES, STARTING_XP } from '@/constants'
+import {
+	DEFAULT_ATTRIBUTES,
+	STARTING_AGE_MAX,
+	STARTING_AGE_MIN,
+	STARTING_XP,
+} from '@/constants'
 import type { PlayerCharacter } from '@/types'
 import { generateCharacterId, maxHitPoints } from '@/utils'
 
@@ -23,6 +28,9 @@ export class CharacterEngine {
 			hp: { current: max, max },
 			xp: STARTING_XP,
 			isStartingCharacter: true,
+			age:
+				STARTING_AGE_MIN +
+				Math.floor(Math.random() * (STARTING_AGE_MAX - STARTING_AGE_MIN + 1)),
 		}
 		store.addCreatedCharacter(character as PlayerCharacter)
 		CharacterStorageService.saveCharacter(character as PlayerCharacter)

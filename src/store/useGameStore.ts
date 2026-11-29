@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { withStatus } from '@/utils/status'
+import { yearsBetween } from '@/utils/time'
 import type {
 	ActiveEncounter,
 	CharacterSheetContext,
@@ -177,7 +178,19 @@ export const useGameStore = create<GameState>((set) => ({
 			beatenEncounters: { ...state.beatenEncounters, [uid]: true },
 		})),
 
-	passTime: (minutes) => set((state) => ({ minutes: state.minutes + minutes })),
+	// Every birthday the clock passes ages the party by a year ([Time 10]).
+	passTime: (minutes) =>
+		set((state) => {
+			const next = state.minutes + minutes
+			const years = yearsBetween(state.minutes, next)
+			if (years === 0) return { minutes: next }
+			return {
+				minutes: next,
+				party: state.party.map((c) =>
+					c.age === undefined ? c : { ...c, age: c.age + years },
+				),
+			}
+		}),
 
 	clearActionQueue: () => set({ actionQueue: [] }),
 

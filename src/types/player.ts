@@ -104,6 +104,8 @@ export interface PlayerCharacter {
 	xp: number
 	/** Made in character creation, before the tutorial zones. Absent = false. */
 	isStartingCharacter?: boolean
+	/** In years, rolled at creation ([Time 10]). Absent on characters made before it. */
+	age?: number
 	hp: ResourceBar
 	sp: ResourceBar
 	attributes: Attributes

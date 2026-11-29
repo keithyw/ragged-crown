@@ -566,6 +566,12 @@ export const CharacterSheetScreen = () => {
 							</span>
 						</div>
 						<div className='flex justify-between border-b border-slate-800/60 pb-1'>
+							<span className='text-slate-500'>AGE:</span>
+							<span className='font-bold text-slate-200'>
+								{character.age ?? 'Unknown'}
+							</span>
+						</div>
+						<div className='flex justify-between border-b border-slate-800/60 pb-1'>
 							<span className='text-slate-500'>SPELL POINTS:</span>
 							<span className='font-bold text-sky-400'>
 								{character.sp.current} / {character.sp.max}
