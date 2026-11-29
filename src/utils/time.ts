@@ -1,6 +1,8 @@
 /** The game clock (tools DATA-MODEL.md 11): one action on the map is a minute. */
 export const MINUTES_PER_DAY = 24 * 60
 export const MINUTES_PER_YEAR = 365 * MINUTES_PER_DAY
+/** How long a rest takes ([Time 7]). */
+export const REST_MINUTES = 8 * 60
 
 /** The day a clock reading falls on. A new game starts at minute 0 of day 1. */
 export const dayOf = (minutes: number): number =>

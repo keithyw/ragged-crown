@@ -31,6 +31,7 @@ import {
 	addToInventory,
 	canBeMoved,
 	canPushOnto,
+	canRestAt,
 	cellKey,
 	completeQualifiers,
 	encounterChance,
@@ -48,6 +49,8 @@ import {
 	receiveItem,
 	removeFromInventory,
 	removePlacement,
+	REST_MINUTES,
+	restedParty,
 	rollLootTable,
 	slotOf,
 	thingToMove,
@@ -228,6 +231,12 @@ export class GameEngine extends BaseGameEngine {
 					// Move: pick a thing, then which way to push it ([Game 31]).
 					if (!useGameStore.getState().currentZone) return false
 					useGameStore.getState().setMovePrompt({ step: 'direction' })
+					return true
+				case 'r':
+				case 'R':
+					// Rest: where the zone or a bed allows it ([Time 7]).
+					if (!useGameStore.getState().currentZone) return false
+					this.rest()
 					return true
 				case 'c':
 				case 'C': {
@@ -467,6 +476,27 @@ export class GameEngine extends BaseGameEngine {
 		store.addLog(
 			`> The party moves the ${lookupPlacementDef(defs, thing)?.name}.`,
 		)
+	}
+
+	/**
+	 * The rest command ([Time 7]): 8 hours and healing where the zone or a bed
+	 * allows it, otherwise a refusal, which costs a minute like any other.
+	 */
+	public rest(): void {
+		const store = useGameStore.getState()
+		const zone = store.currentZone
+		if (!zone) return
+		const { x, y } = store.playerPosition
+		const stack = store.runtimePlacements[cellKey(x, y)] ?? []
+		if (!canRestAt(zone, stack, useContentStore.getState())) {
+			store.passTime(1)
+			store.addLog("> You can't rest here.")
+			return
+		}
+		store.passTime(REST_MINUTES)
+		// Read again: passing time may have aged the party.
+		store.setParty(restedParty(useGameStore.getState().party))
+		store.addLog('> The party rests for 8 hours.')
 	}
 
 	/**
