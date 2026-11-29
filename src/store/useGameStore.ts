@@ -65,6 +65,8 @@ interface GameState {
 	interactionRuns: Record<string, number>
 	/** Placement uids whose set encounter has been won (DATA-MODEL.md 10). */
 	beatenEncounters: Record<string, true>
+	/** Minutes passed since the start of day 1 (tools DATA-MODEL.md 11). */
+	minutes: number
 	logs: string[]
 	/** How many of the newest logs came from the last command (highlighted). */
 	latestLogCount: number
@@ -78,6 +80,7 @@ interface GameState {
 	setFlag: (flag: string, value?: FlagValue) => void
 	recordRun: (key: string) => void
 	markBeaten: (uid: string) => void
+	passTime: (minutes: number) => void
 	clearActionQueue: () => void
 	damageCharacter: (id: string, damage: number) => void
 	queueAction: (action: QueuedAction) => void
@@ -132,6 +135,7 @@ export const useGameStore = create<GameState>((set) => ({
 	flags: {},
 	interactionRuns: {},
 	beatenEncounters: {},
+	minutes: 0,
 	logs: [],
 	latestLogCount: 0,
 	newCommand: true,
@@ -172,6 +176,8 @@ export const useGameStore = create<GameState>((set) => ({
 		set((state) => ({
 			beatenEncounters: { ...state.beatenEncounters, [uid]: true },
 		})),
+
+	passTime: (minutes) => set((state) => ({ minutes: state.minutes + minutes })),
 
 	clearActionQueue: () => set({ actionQueue: [] }),
 
@@ -248,6 +254,7 @@ export const useGameStore = create<GameState>((set) => ({
 			flags: {},
 			interactionRuns: {},
 			beatenEncounters: {},
+			minutes: 0,
 			runtimePlacements: {},
 			zoneRuntimes: {},
 			entryStack: [],

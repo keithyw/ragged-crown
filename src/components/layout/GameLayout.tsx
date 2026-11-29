@@ -4,6 +4,8 @@ interface GameLayoutProps {
 	header: React.ReactNode
 	mapViewport: React.ReactNode
 	encounterViewport: React.ReactNode
+	/** The time, above the event log ([Time 3]). */
+	clock: React.ReactNode
 	eventLog: React.ReactNode
 	commandList: React.ReactNode
 	partyRoster: React.ReactNode
@@ -15,6 +17,7 @@ export const GameLayout = ({
 	header,
 	mapViewport,
 	encounterViewport,
+	clock,
 	eventLog,
 	commandList,
 	partyRoster,
@@ -47,8 +50,13 @@ export const GameLayout = ({
 								</div>
 							</div>
 						)}
-						<div className='flex min-w-0 flex-1 flex-col self-stretch rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
-							{eventLog}
+						<div className='flex min-w-0 flex-1 flex-col gap-3 self-stretch'>
+							<div className='rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
+								{clock}
+							</div>
+							<div className='flex min-h-0 flex-1 flex-col rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
+								{eventLog}
+							</div>
 						</div>
 					</div>
 				</div>

@@ -7,6 +7,7 @@ import { MovePrompt } from '@/components/commands/MovePrompt'
 import { TalkPrompt } from '@/components/commands/TalkPrompt'
 import { OpenPrompt } from '@/components/commands/OpenPrompt'
 import { EventLog } from '@/components/log/EventLog'
+import { DayCounter } from '@/components/time/DayCounter'
 import {
 	CharacterCreationScreen,
 	CharacterSheetScreen,
@@ -51,6 +52,7 @@ export default function App() {
 					header={<div>{/* <Header /> */}</div>}
 					mapViewport={<OverheadMap />}
 					encounterViewport={<div>{<EncounterViewport />}</div>}
+					clock={<DayCounter />}
 					eventLog={<div>{<EventLog />}</div>}
 					commandList={<CommandList commands={WORLD_COMMANDS} />}
 					partyRoster={<div>{<PartyRoster />}</div>}

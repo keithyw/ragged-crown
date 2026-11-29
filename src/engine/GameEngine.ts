@@ -376,6 +376,7 @@ export class GameEngine extends BaseGameEngine {
 			return
 		}
 		store.setOpenPrompt(null)
+		store.passTime(1)
 		if (need === 'none') {
 			store.addLog('> There is nothing to open there.')
 			return
@@ -391,6 +392,7 @@ export class GameEngine extends BaseGameEngine {
 		]
 		if (!member) return
 		store.setOpenPrompt(null)
+		store.passTime(1)
 		this.interactiveEngine.trigger(
 			'OPEN',
 			pos,
@@ -425,6 +427,7 @@ export class GameEngine extends BaseGameEngine {
 					: undefined
 		if (problem) {
 			store.setMovePrompt(null)
+			store.passTime(1)
 			store.addLog(`> ${problem}`)
 			return
 		}
@@ -446,6 +449,7 @@ export class GameEngine extends BaseGameEngine {
 			defs,
 		)
 		if (!zone || !thing) return
+		store.passTime(1)
 		const to = { x: pos.x + dx, y: pos.y + dy }
 		const ontoPlayer =
 			to.x === store.playerPosition.x && to.y === store.playerPosition.y
@@ -474,6 +478,7 @@ export class GameEngine extends BaseGameEngine {
 	public talkToward(dx: number, dy: number): void {
 		const store = useGameStore.getState()
 		store.setTalkPrompt(null)
+		store.passTime(1)
 		const target = {
 			x: store.playerPosition.x + dx,
 			y: store.playerPosition.y + dy,
@@ -520,6 +525,7 @@ export class GameEngine extends BaseGameEngine {
 		const found = this.itemOnTop(target)
 		if (!found) {
 			store.setGetPrompt(null)
+			store.passTime(1)
 			store.addLog('> Nothing there!')
 			return
 		}
@@ -528,6 +534,7 @@ export class GameEngine extends BaseGameEngine {
 		// would lose them. Taking one is its own feature. Get all passes over it.
 		if (!all && found.placement.contents?.length) {
 			store.setGetPrompt(null)
+			store.passTime(1)
 			store.addLog(`> ${found.def.name} is too full to pick up yet.`)
 			return
 		}
@@ -553,6 +560,8 @@ export class GameEngine extends BaseGameEngine {
 			store.setGetPrompt(null)
 			return
 		}
+		// Each try costs a minute, a "Too heavy!" one too ([Time 3]).
+		store.passTime(1)
 		const { placement, def } = found
 		const quantity = placement.quantity ?? 1
 		const items = useContentStore.getState().items
@@ -599,6 +608,7 @@ export class GameEngine extends BaseGameEngine {
 			store.setGetPrompt(null)
 			return
 		}
+		store.passTime(1)
 		const items = useContentStore.getState().items
 		const config = zoneLoaderService.configFor(store.currentZone)
 		let placements = store.runtimePlacements
@@ -1009,6 +1019,8 @@ export class GameEngine extends BaseGameEngine {
 	private movePlayer(dx: number, dy: number): void {
 		const store = useGameStore.getState()
 		if (!store.currentZone || store.isMapLoading) return
+		// A move costs a minute, a bump into a wall too ([Time 3]).
+		store.passTime(1)
 
 		const nextX = store.playerPosition.x + dx
 		const nextY = store.playerPosition.y + dy
