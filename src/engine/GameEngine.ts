@@ -41,6 +41,7 @@ import {
 	gatherCurrency,
 	generateSaveGameId,
 	heldCurrencies,
+	isOnRestableBed,
 	itemRun,
 	lookupPlacementDef,
 	placementWeight,
@@ -51,6 +52,7 @@ import {
 	removePlacement,
 	REST_MINUTES,
 	restedParty,
+	restInterruption,
 	rollLootTable,
 	slotOf,
 	thingToMove,
@@ -480,7 +482,9 @@ export class GameEngine extends BaseGameEngine {
 
 	/**
 	 * The rest command ([Time 7]): 8 hours and healing where the zone or a bed
-	 * allows it, otherwise a refusal, which costs a minute like any other.
+	 * allows it, otherwise a refusal, which costs a minute like any other. Away
+	 * from a bed an encounter can interrupt it ([Time 13]): only the hours up to
+	 * then pass, nobody heals and the rest doesn't resume.
 	 */
 	public rest(): void {
 		const store = useGameStore.getState()
@@ -488,10 +492,29 @@ export class GameEngine extends BaseGameEngine {
 		if (!zone) return
 		const { x, y } = store.playerPosition
 		const stack = store.runtimePlacements[cellKey(x, y)] ?? []
-		if (!canRestAt(zone, stack, useContentStore.getState())) {
+		const defs = useContentStore.getState()
+		if (!canRestAt(zone, stack, defs)) {
 			store.passTime(1)
 			store.addLog("> You can't rest here.")
 			return
+		}
+		if (!isOnRestableBed(stack, defs)) {
+			const tile = defs.tiles.get(zone.terrain[y][x]) as TileDef
+			const interrupted = restInterruption(
+				() => EncounterService.shouldTriggerEncounter(tile, zone),
+				() => combatEngine.generateEncounter(zone, tile),
+			)
+			if (interrupted) {
+				const { hour, encounter } = interrupted
+				store.passTime(hour * 60)
+				store.addLog(
+					`> The party's rest is interrupted after ${hour} hour${hour > 1 ? 's' : ''}!`,
+				)
+				this.unbindWorldInput?.()
+				store.setEncounter(encounter)
+				combatEngine.enterCombat(() => this.enterWorldMode())
+				return
+			}
 		}
 		store.passTime(REST_MINUTES)
 		// Read again: passing time may have aged the party.
