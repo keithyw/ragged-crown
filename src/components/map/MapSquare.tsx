@@ -1,6 +1,7 @@
 import type { BaseDef } from '@shared/types'
 import { SHAPES, SURFACES, TEXT } from '@/constants'
-import { cn } from '@/utils'
+import { cn, type LitSide } from '@/utils'
+import { Haze } from '@/components/map/Haze'
 import { SpriteCanvas } from '@/components/map/SpriteCanvas'
 import { useContentStore } from '@/store/useContentStore'
 
@@ -10,6 +11,8 @@ interface MapSquareProps {
 	isPlayer: boolean
 	/** Out of sight, or out of the light. */
 	isHidden?: boolean
+	/** A hidden cell at the edge of the light, to be hinted at. */
+	haze?: LitSide[]
 	terrain?: Appearance
 	/** The top of the cell's stack. */
 	top?: Appearance
@@ -36,6 +39,7 @@ export const Layer = ({ def }: { def: Appearance }) => {
 export const MapSquare = ({
 	isPlayer,
 	isHidden,
+	haze,
 	terrain,
 	top,
 }: MapSquareProps) => {
@@ -47,7 +51,9 @@ export const MapSquare = ({
 		SHAPES.square,
 		TEXT.monoBadge,
 	)
-	const title = (top ?? terrain)?.name
+	// A hidden cell gives nothing away on hover, hinted at or not.
+	const title = isHidden ? undefined : (top ?? terrain)?.name
+	const shadow = isHidden && haze ? <Haze sides={haze} /> : null
 
 	if (isPlayer) {
 		return (
@@ -57,8 +63,7 @@ export const MapSquare = ({
 		)
 	}
 
-	// Nothing of a hidden cell is drawn, not even its name on hover.
-	if (isHidden) {
+	if (isHidden && !haze) {
 		return <div className={cn(baseSquare, 'bg-black')} />
 	}
 
@@ -68,6 +73,7 @@ export const MapSquare = ({
 		return (
 			<div className={baseSquare} title={title}>
 				<Layer def={top} />
+				{shadow}
 			</div>
 		)
 	}
@@ -80,6 +86,7 @@ export const MapSquare = ({
 					<Layer def={top} />
 				</div>
 			)}
+			{shadow}
 		</div>
 	)
 }

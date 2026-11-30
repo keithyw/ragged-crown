@@ -4,7 +4,13 @@ import { PanelHeader } from '@/components/ui/PanelHeader'
 import { SPRITE_SIZE } from '@/constants'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
-import { cellKey, isSamePosition, parseZoneGrid, partySight } from '@/utils'
+import {
+	cellKey,
+	hazeCells,
+	isSamePosition,
+	parseZoneGrid,
+	partySight,
+} from '@/utils'
 
 const CELL_GAP_PX = 4 // gap-1 between cells
 const MAX_SCALE = 4
@@ -81,6 +87,26 @@ export const OverheadMap = ({ title = 'Overhead View' }: OverheadMapProps) => {
 			: new Set<string>()
 	}, [currentZone, runtimePlacements, tiles, items, entities, playerPosition])
 
+	const haze = useMemo(() => {
+		return currentZone
+			? hazeCells(
+					currentZone,
+					runtimePlacements,
+					{ tiles, items, entities },
+					playerPosition,
+					visible,
+				)
+			: undefined
+	}, [
+		currentZone,
+		runtimePlacements,
+		tiles,
+		items,
+		entities,
+		playerPosition,
+		visible,
+	])
+
 	const { width, height } = currentZone?.dimensions || { width: 0, height: 0 }
 	const cellPx = SPRITE_SIZE * useMapScale(width, height)
 
@@ -116,6 +142,7 @@ export const OverheadMap = ({ title = 'Overhead View' }: OverheadMapProps) => {
 									isHidden={
 										!visible.has(cellKey(cell.position.x, cell.position.y))
 									}
+									haze={haze?.get(cellKey(cell.position.x, cell.position.y))}
 								/>
 							)
 						}),
