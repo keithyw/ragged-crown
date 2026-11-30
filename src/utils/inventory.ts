@@ -47,7 +47,8 @@ export const fitsInInventory = (
 /**
  * Adds items to a character's inventory. Only a def with a `maxQuantity`
  * stacks: it tops up existing piles of the same def and qualifiers, then
- * starts new ones. Any other def gets one entry per item (DATA-MODEL 7).
+ * starts new ones. A lit or part-used entry is never topped up, so the new ones
+ * don't take on its state. Any other def gets one entry per item (DATA-MODEL 7).
  * `qualifiers` are the instance's, already rolled ([Game 24]).
  */
 export const addToInventory = (
@@ -75,6 +76,7 @@ export const addToInventory = (
 		for (const entry of inventory) {
 			if (remaining === 0) break
 			if (entry.itemId !== itemId) continue
+			if (entry.light || entry.usesSpent) continue
 			if (!sameQualifiers(entry.qualifiers, qualifiers)) continue
 			const room = max - (entry.quantity ?? 1)
 			const added = Math.min(room, remaining)
