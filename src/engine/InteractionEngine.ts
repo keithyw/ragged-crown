@@ -44,8 +44,9 @@ import {
 /** What the interaction engine reads and changes while it runs. */
 export interface InteractionHost {
 	log: (message: string) => void
-	getFlag: (flag: string) => FlagValue | undefined
-	setFlag: (flag: string) => void
+	/** A flag in this placement's own entry in the current zone's flags. */
+	getFlag: (placement: Placement, flag: string) => FlagValue | undefined
+	setFlag: (placement: Placement, flag: string) => void
 	getRuns: (key: string) => number
 	recordRun: (key: string) => void
 	/** Whether this placement's set encounter has been won (DATA-MODEL.md 10). */
@@ -230,8 +231,12 @@ export class InteractionEngine {
 	}
 
 	// A flag is set once it has a value other than false.
-	private isFlagSet(host: InteractionHost, flag: string): boolean {
-		const value = host.getFlag(flag)
+	private isFlagSet(
+		host: InteractionHost,
+		placement: Placement,
+		flag: string,
+	): boolean {
+		const value = host.getFlag(placement, flag)
 		return value !== undefined && value !== false
 	}
 
@@ -247,9 +252,9 @@ export class InteractionEngine {
 	): boolean {
 		switch (condition.type) {
 			case 'FLAG_SET':
-				return this.isFlagSet(host, condition.flag)
+				return this.isFlagSet(host, placement, condition.flag)
 			case 'FLAG_NOT_SET':
-				return !this.isFlagSet(host, condition.flag)
+				return !this.isFlagSet(host, placement, condition.flag)
 			// The placement the interaction is on ([Currency 17]).
 			case 'ENCOUNTER_BEATEN':
 				return host.isBeaten(placement.uid)
@@ -324,7 +329,7 @@ export class InteractionEngine {
 				this.giveCurrency(action.slot, placement, host)
 				return
 			case 'SET_FLAG':
-				host.setFlag(action.flag)
+				host.setFlag(placement, action.flag)
 				return
 			case 'MODIFY_ATTRIBUTE':
 				this.modifyAttribute(action, host)

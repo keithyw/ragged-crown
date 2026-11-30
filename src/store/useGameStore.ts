@@ -69,8 +69,12 @@ interface GameState {
 	zoneRuntimes: Record<string, Partial<Record<CellKey, Placement[]>>>
 	/** Where each portal was entered from, newest last; a `{ back: true }` destination pops it. */
 	entryStack: { zoneId: string; pos: Position }[]
-	/** Game flags set by SET_FLAG (runtime; persisting them is undecided). */
-	flags: Record<string, FlagValue>
+	/**
+	 * Zone flags ([Interactions 17], tools DATA-MODEL.md 4.9): by zone `_id`, then
+	 * each object's entry (its flag name, else its uid), then the flag. Runtime;
+	 * persisting them waits for saved games.
+	 */
+	zoneFlags: Record<string, Record<string, Record<string, FlagValue>>>
 	/** Times each interaction has run, keyed `uid:interactionId` (see `runKey`). */
 	interactionRuns: Record<string, number>
 	/** Placement uids whose set encounter has been won (DATA-MODEL.md 10). */
@@ -87,7 +91,12 @@ interface GameState {
 	selectCharacter: (id: string) => void
 	addLog: (message: string) => void
 	startCommand: () => void
-	setFlag: (flag: string, value?: FlagValue) => void
+	setFlag: (
+		zoneId: string,
+		entry: string,
+		flag: string,
+		value?: FlagValue,
+	) => void
 	recordRun: (key: string) => void
 	markBeaten: (uid: string) => void
 	passTime: (minutes: number) => void
@@ -147,7 +156,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	inspectedCharacterId: null,
 	inspectedContext: 'GUILD',
 	isMapLoading: false,
-	flags: {},
+	zoneFlags: {},
 	interactionRuns: {},
 	beatenEncounters: {},
 	minutes: 0,
@@ -176,8 +185,16 @@ export const useGameStore = create<GameState>((set, get) => ({
 
 	startCommand: () => set({ newCommand: true }),
 
-	setFlag: (flag, value = true) =>
-		set((state) => ({ flags: { ...state.flags, [flag]: value } })),
+	setFlag: (zoneId, entry, flag, value = true) =>
+		set((state) => {
+			const zone = state.zoneFlags[zoneId] ?? {}
+			return {
+				zoneFlags: {
+					...state.zoneFlags,
+					[zoneId]: { ...zone, [entry]: { ...zone[entry], [flag]: value } },
+				},
+			}
+		}),
 
 	recordRun: (key) =>
 		set((state) => ({
@@ -278,7 +295,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 			searchPrompt: null,
 			movePrompt: null,
 			restPrompt: null,
-			flags: {},
+			zoneFlags: {},
 			interactionRuns: {},
 			beatenEncounters: {},
 			minutes: 0,

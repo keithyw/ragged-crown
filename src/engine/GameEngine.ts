@@ -71,6 +71,7 @@ import {
 	runUse,
 	usesOf,
 	type UseChoices,
+	flagEntryKey,
 } from '@/utils'
 
 // TODO [Game 7]: regions (dialog files) and zones are keyed differently until
@@ -318,8 +319,16 @@ export class GameEngine extends BaseGameEngine {
 		const get = () => useGameStore.getState()
 		return {
 			log: (message) => get().addLog(message),
-			getFlag: (flag) => get().flags[flag],
-			setFlag: (flag) => get().setFlag(flag),
+			// The current zone's flags, in the placement's own entry
+			// ([Interactions 17]).
+			getFlag: (placement, flag) =>
+				get().zoneFlags[get().currentZone?._id ?? '']?.[
+					flagEntryKey(placement)
+				]?.[flag],
+			setFlag: (placement, flag) => {
+				const zoneId = get().currentZone?._id
+				if (zoneId) get().setFlag(zoneId, flagEntryKey(placement), flag)
+			},
 			getRuns: (key) => get().interactionRuns[key] ?? 0,
 			recordRun: (key) => get().recordRun(key),
 			isBeaten: (uid) => !!get().beatenEncounters[uid],
@@ -1054,7 +1063,7 @@ export class GameEngine extends BaseGameEngine {
 		)
 		if (uses.length === 0) return refuse("That can't be used.")
 		const { run, failed } = resolveInteraction(uses, (c) =>
-			passesUseCondition(c, user, store.flags),
+			passesUseCondition(c, user),
 		)
 		if (!run) {
 			return refuse(failureMessage(failed, def) ?? 'Nothing happens.')

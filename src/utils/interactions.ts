@@ -30,6 +30,13 @@ export const gatherInteractions = (
 	)
 }
 
+/**
+ * A placement's entry in its zone's flags: its flag name, else its uid (tools
+ * DATA-MODEL.md 4.9).
+ */
+export const flagEntryKey = (placement: Placement): string =>
+	placement.flagName ?? placement.uid
+
 /** Key for an interaction's run count: per placement `uid`, per interaction `id`. */
 export const runKey = (
 	placement: Placement,

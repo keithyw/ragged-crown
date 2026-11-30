@@ -29,7 +29,6 @@ export const spriteOf = (
 export const passesUseCondition = (
 	condition: Condition,
 	user: PlayerCharacter,
-	flags: Record<string, unknown>,
 ): boolean => {
 	switch (condition.type) {
 		case 'HAS_ITEM':
@@ -37,11 +36,10 @@ export const passesUseCondition = (
 				!condition.custom &&
 				countCarried(user, condition.itemId) >= condition.amount
 			)
+		// These read a placement, which a carried item doesn't have (flags are
+		// the placement's own, [Interactions 17]).
 		case 'FLAG_SET':
-			return (flags[condition.flag] ?? false) !== false
 		case 'FLAG_NOT_SET':
-			return (flags[condition.flag] ?? false) === false
-		// These read a placement, which a carried item doesn't have.
 		case 'ENCOUNTER_BEATEN':
 		case 'ENCOUNTER_NOT_BEATEN':
 			return false
