@@ -9,6 +9,7 @@ import {
 	hazeCells,
 	isSamePosition,
 	parseZoneGrid,
+	partyLightRadius,
 	partySight,
 } from '@/utils'
 
@@ -76,6 +77,11 @@ export const OverheadMap = ({ title = 'Overhead View' }: OverheadMapProps) => {
 			: []
 	}, [currentZone, runtimePlacements, tiles, items, entities, monsters])
 
+	// A number, so the map only redraws its light when the radius changes.
+	const lightRadius = useGameStore((state) =>
+		partyLightRadius(state.party, items),
+	)
+
 	const visible = useMemo(() => {
 		return currentZone
 			? partySight(
@@ -83,9 +89,18 @@ export const OverheadMap = ({ title = 'Overhead View' }: OverheadMapProps) => {
 					runtimePlacements,
 					{ tiles, items, entities },
 					playerPosition,
+					lightRadius,
 				)
 			: new Set<string>()
-	}, [currentZone, runtimePlacements, tiles, items, entities, playerPosition])
+	}, [
+		currentZone,
+		runtimePlacements,
+		tiles,
+		items,
+		entities,
+		playerPosition,
+		lightRadius,
+	])
 
 	const haze = useMemo(() => {
 		return currentZone

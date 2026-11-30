@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { yearsBetween } from '@/utils/time'
+import { burnLights } from '@/utils/lights'
+import { useContentStore } from '@/store/useContentStore'
 import type {
 	ActiveEncounter,
 	CharacterSheetContext,
@@ -117,7 +119,7 @@ interface GameState {
 	resetRuntime: () => void
 }
 
-export const useGameStore = create<GameState>((set) => ({
+export const useGameStore = create<GameState>((set, get) => ({
 	activeCharacter: 0,
 	actionQueue: [],
 	combatPhase: null,
@@ -180,19 +182,29 @@ export const useGameStore = create<GameState>((set) => ({
 			beatenEncounters: { ...state.beatenEncounters, [uid]: true },
 		})),
 
-	// Every birthday the clock passes ages the party by a year ([Time 10]).
-	passTime: (minutes) =>
-		set((state) => {
-			const next = state.minutes + minutes
-			const years = yearsBetween(state.minutes, next)
-			if (years === 0) return { minutes: next }
-			return {
-				minutes: next,
-				party: state.party.map((c) =>
-					c.age === undefined ? c : { ...c, age: c.age + years },
-				),
-			}
-		}),
+	// Lit lights burn with the clock ([Game 36]), and every birthday it passes
+	// ages the party by a year ([Time 10]). This changes the party, so read it
+	// again afterwards.
+	passTime: (minutes) => {
+		const state = get()
+		const next = state.minutes + minutes
+		const years = yearsBetween(state.minutes, next)
+		const burnt = burnLights(
+			state.party,
+			minutes,
+			useContentStore.getState().items,
+		)
+		set({
+			minutes: next,
+			party:
+				years === 0
+					? burnt.party
+					: burnt.party.map((c) =>
+							c.age === undefined ? c : { ...c, age: c.age + years },
+						),
+		})
+		for (const message of burnt.messages) get().addLog(`> ${message}`)
+	},
 
 	clearActionQueue: () => set({ actionQueue: [] }),
 

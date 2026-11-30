@@ -57,8 +57,15 @@ export const ItemPreview = ({
 			if (key === 'Escape') onClose()
 			else if (k === 't') onTrade?.()
 			else if (k === 'd' && canDrop) onDrop?.()
-			else if (k === 'e' && !equipped) onEquip?.()
-			else if (k === 'u') (equipped ? onUnequip : onUse)?.()
+			// U uses an item that has a use, so a held one (a torch) comes off
+			// with E. Anything else comes off with U.
+			else if (k === 'e') {
+				if (!equipped) onEquip?.()
+				else if (onUse) onUnequip?.()
+			} else if (k === 'u') {
+				if (onUse) onUse()
+				else if (equipped) onUnequip?.()
+			}
 			return true
 		})
 		return () => unbind()
@@ -184,7 +191,7 @@ export const ItemPreview = ({
 								onClick={onUnequip}
 								className='rounded border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-bold text-slate-200 hover:border-amber-500'
 							>
-								[ U ] Unequip
+								[ {onUse ? 'E' : 'U'} ] Unequip
 							</button>
 						)}
 						{onTrade && (

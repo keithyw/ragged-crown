@@ -141,7 +141,8 @@ const litCells = (
 
 /**
  * What the party sees from where it stands: everything in line of sight, and in
- * a dark zone only what is lit. That is the party's own light, plus each fixed
+ * a dark zone only what is lit. That is the party's own light, `ownRadius` cells
+ * each way (`partyLightRadius`), plus each fixed
  * light that reaches the party: one whose radius covers it with nothing in the
  * way. A light that doesn't reach stays unseen, however far the party can look.
  */
@@ -150,6 +151,7 @@ export const partySight = (
 	placements: PlacementMap,
 	defs: DefLookup,
 	origin: Position,
+	ownRadius: number = NO_LIGHT_RADIUS,
 ): Set<CellKey> => {
 	const blocksAt = (pos: Position) =>
 		zone.terrain[pos.y]?.[pos.x] === undefined
@@ -159,7 +161,7 @@ export const partySight = (
 	const inLine = visibleCells(origin, wholeMap, blocksAt)
 	if (!zone.isDark) return inLine
 
-	const seen = visibleCells(origin, NO_LIGHT_RADIUS, blocksAt)
+	const seen = visibleCells(origin, ownRadius, blocksAt)
 	const here = cellKey(origin.x, origin.y)
 	for (const [key, stack] of Object.entries(placements)) {
 		const radius = fixedLightRadius(stack ?? [], defs)

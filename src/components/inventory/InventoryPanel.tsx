@@ -43,7 +43,10 @@ export const InventoryPanel = ({
 	// The store types every item as ItemDef; weapons and armor differ by kind.
 	const selectedKind: string | undefined =
 		selected && items.get(selected.itemId)?.kind
-	const canEquip = selectedKind === 'weapon' || selectedKind === 'armor'
+	const canEquip =
+		selectedKind === 'weapon' ||
+		selectedKind === 'armor' ||
+		(!!selected && !!items.get(selected.itemId)?.light)
 	const canUse = !!selected && usesOf(items.get(selected.itemId)).length > 0
 
 	return (

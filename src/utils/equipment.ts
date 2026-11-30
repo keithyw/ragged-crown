@@ -13,7 +13,13 @@ import type {
  * ItemDef; weapons and armor are told apart by `kind` and carry `type` and
  * `isTwoHanded`.
  */
-type EquipInfo = { kind: string; type?: string; isTwoHanded?: boolean }
+type EquipInfo = {
+	kind: string
+	type?: string
+	isTwoHanded?: boolean
+	/** An item that is a light is held like a one-handed weapon ([Game 36]). */
+	light?: object
+}
 type EquipLookup = Map<string, EquipInfo>
 
 export type EquipResult = { character: PlayerCharacter } | { problem: string }
@@ -114,8 +120,8 @@ const equipProblem = (
 ): string | undefined => {
 	if (!entry) return 'That is not in this inventory.'
 	const def = defs.get(entry.itemId)
-	if (def?.kind !== 'weapon' && def?.kind !== 'armor') {
-		return 'Only weapons and armor can be equipped.'
+	if (def?.kind !== 'weapon' && def?.kind !== 'armor' && !def?.light) {
+		return 'Only weapons, armor and lights can be equipped.'
 	}
 	if (slotOf(character, entry.uid)) return 'That is already equipped.'
 	if (def.type === 'brooch' && !character.equipment?.cloak) {
@@ -134,6 +140,8 @@ const equipProblem = (
  * - Hands: a two-handed weapon alone, or two one-handed weapons, or one weapon
  *   and a shield. A one-handed weapon goes in a free hand; with both full, the
  *   first equipped weapon in the inventory array is unequipped.
+ * - A light takes a hand like a one-handed weapon. One from a pile is split off
+ *   and held, so the rest stay stowed.
  */
 export const equip = (
 	character: PlayerCharacter,
@@ -157,7 +165,17 @@ export const equip = (
 		return { character: { ...character, equipment: next } }
 	}
 
-	// A weapon. Two-handed clears both hands and the shield; otherwise it takes
+	// One light is held, not the pile it came from.
+	if (def.light && (entry.quantity ?? 1) > 1) {
+		const one = { ...entry, uid: crypto.randomUUID(), quantity: 1 }
+		const inventory = (character.inventory ?? []).flatMap((e) =>
+			// The held one takes the pile's place, so a cursor stays on it.
+			e.uid === uid ? [one, { ...e, quantity: entry.quantity! - 1 }] : [e],
+		)
+		return equip({ ...character, inventory }, one.uid, defs)
+	}
+
+	// A weapon or a light. Two-handed clears both hands and the shield; otherwise it takes
 	// a free hand after the hands are made to fit.
 	if (def.isTwoHanded) {
 		const cleared = without(equipment, [...HAND_SLOTS, 'shield'])

@@ -4,10 +4,15 @@ import { addCurrency, currencyOf } from './currency'
 import { pruneEquipment } from './equipment'
 import { sameQualifiers } from './qualifiers'
 
+const isEquipped = (character: PlayerCharacter, uid: string): boolean =>
+	Object.values(character.equipment ?? {}).includes(uid)
+
 /** Pounds a character can carry per point of strength ([Game 17]; may be raised). */
 export const CARRY_PER_STRENGTH = 20
 
-type CarriedInfo = Pick<CarriedDef, 'weight' | 'maxQuantity'>
+type CarriedInfo = Pick<CarriedDef, 'weight' | 'maxQuantity'> & {
+	light?: object
+}
 type CarriedLookup = Map<string, CarriedInfo>
 
 export const carryLimit = (character: PlayerCharacter): number =>
@@ -77,6 +82,8 @@ export const addToInventory = (
 			if (remaining === 0) break
 			if (entry.itemId !== itemId) continue
 			if (entry.light || entry.usesSpent) continue
+			// Nor is a light held in a hand: it stays a single one ([Game 36]).
+			if (def.light && isEquipped(character, entry.uid)) continue
 			if (!sameQualifiers(entry.qualifiers, qualifiers)) continue
 			const room = max - (entry.quantity ?? 1)
 			const added = Math.min(room, remaining)

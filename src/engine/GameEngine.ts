@@ -678,6 +678,8 @@ export class GameEngine extends BaseGameEngine {
 		}
 		// Each try costs a minute, a "Too heavy!" one too ([Time 3]).
 		store.passTime(1)
+		const { party } = useGameStore.getState()
+		const holder = party.find((c) => c.id === member.id)!
 		const { placement, def } = found
 		const quantity = placement.quantity ?? 1
 		const items = useContentStore.getState().items
@@ -688,7 +690,7 @@ export class GameEngine extends BaseGameEngine {
 			zoneLoaderService.configFor(store.currentZone),
 		)
 		const received = receiveItem(
-			member,
+			holder,
 			placement.defId,
 			def,
 			quantity,
@@ -699,7 +701,7 @@ export class GameEngine extends BaseGameEngine {
 			store.addLog('> Too heavy!')
 			return
 		}
-		store.setParty(store.party.map((c) => (c.id === member.id ? received : c)))
+		store.setParty(party.map((c) => (c.id === member.id ? received : c)))
 		store.setRuntimePlacements(
 			removePlacement(store.runtimePlacements, pos, placement.uid),
 		)
@@ -717,14 +719,16 @@ export class GameEngine extends BaseGameEngine {
 	 */
 	private getAllWith(pos: Position, partyNumber: number): void {
 		const store = useGameStore.getState()
-		let member = [...store.party].sort((a, b) => a.order - b.order)[
+		const chosen = [...store.party].sort((a, b) => a.order - b.order)[
 			partyNumber - 1
 		]
-		if (!member) {
+		if (!chosen) {
 			store.setGetPrompt(null)
 			return
 		}
 		store.passTime(1)
+		const { party } = useGameStore.getState()
+		let member = party.find((c) => c.id === chosen.id)!
 		const items = useContentStore.getState().items
 		const config = zoneLoaderService.configFor(store.currentZone)
 		let placements = store.runtimePlacements
@@ -763,9 +767,7 @@ export class GameEngine extends BaseGameEngine {
 			return
 		}
 		const receiver = member
-		store.setParty(
-			store.party.map((c) => (c.id === receiver.id ? receiver : c)),
-		)
+		store.setParty(party.map((c) => (c.id === receiver.id ? receiver : c)))
 		store.setRuntimePlacements(placements)
 		store.setGetPrompt(null)
 		if (taken.length > 0) {
@@ -903,15 +905,12 @@ export class GameEngine extends BaseGameEngine {
 		store.setParty(
 			store.party.map((c) => {
 				if (c.id === from.id) return removeFromInventory(c, uid)
-				if (c.id === to.id)
-					return addToInventory(
-						c,
-						entry.itemId,
-						def,
-						quantity,
-						entry.qualifiers,
-					)
-				return c
+				if (c.id !== to.id) return c
+				// A lit or part-used entry moves as it is, keeping its state
+				// ([Game 36]); anything else joins the receiver's piles.
+				return entry.light || entry.usesSpent
+					? { ...c, inventory: [...(c.inventory ?? []), entry] }
+					: addToInventory(c, entry.itemId, def, quantity, entry.qualifiers)
 			}),
 		)
 		store.addLog(
