@@ -4,7 +4,7 @@ import { SpriteCanvas } from '@/components/map/SpriteCanvas'
 import { inputManager } from '@/engine'
 import { useContentStore } from '@/store/useContentStore'
 import type { InventoryEntry } from '@/types'
-import { qualifiedName } from '@/utils'
+import { qualifiedName, spriteOf } from '@/utils'
 
 const WEAPON_FLAGS: [keyof WeaponDef, string][] = [
 	['isTwoHanded', 'two-handed'],
@@ -23,6 +23,7 @@ export const ItemPreview = ({
 	onClose,
 	onTrade,
 	onDrop,
+	onUse,
 	equipped,
 	onEquip,
 	onUnequip,
@@ -36,13 +37,14 @@ export const ItemPreview = ({
 	/** Trade and Drop are offered only when these are given. */
 	onTrade?: () => void
 	onDrop?: () => void
+	onUse?: () => void
 }) => {
 	// The store types every stored item as ItemDef, but weapons and armor live
 	// in the same collection, told apart by `kind`.
 	const def = useContentStore((state) => state.items.get(entry.itemId)) as
 		ItemDef | WeaponDef | ArmorDef | undefined
 	const sprite = useContentStore((state) =>
-		state.sprites.get(def?.spriteId ?? ''),
+		state.sprites.get(spriteOf(entry, def as ItemDef | undefined) ?? ''),
 	)
 
 	// A quest item can't be dropped ([Inventory 22]).
@@ -56,11 +58,11 @@ export const ItemPreview = ({
 			else if (k === 't') onTrade?.()
 			else if (k === 'd' && canDrop) onDrop?.()
 			else if (k === 'e' && !equipped) onEquip?.()
-			else if (k === 'u' && equipped) onUnequip?.()
+			else if (k === 'u') (equipped ? onUnequip : onUse)?.()
 			return true
 		})
 		return () => unbind()
-	}, [onClose, onTrade, onDrop, canDrop, equipped, onEquip, onUnequip])
+	}, [onClose, onTrade, onDrop, canDrop, equipped, onEquip, onUnequip, onUse])
 
 	const quantity = entry.quantity ?? 1
 	const weapon = def?.kind === 'weapon' ? def : undefined
@@ -119,6 +121,16 @@ export const ItemPreview = ({
 									: String(round(def.weight))
 							}
 						/>
+						{entry.light && (
+							<Row
+								label='Light'
+								value={
+									entry.light.minutes > 0
+										? `Lit, ${entry.light.minutes} minutes left`
+										: 'Empty'
+								}
+							/>
+						)}
 						{entry.qualifiers?.quality && (
 							<Row label='Quality' value={entry.qualifiers.quality} />
 						)}
@@ -146,8 +158,17 @@ export const ItemPreview = ({
 					</dl>
 				)}
 
-				{(onTrade || onDrop || onEquip || onUnequip) && (
+				{(onTrade || onDrop || onEquip || onUnequip || onUse) && (
 					<div className='flex gap-2'>
+						{onUse && (
+							<button
+								type='button'
+								onClick={onUse}
+								className='rounded border border-slate-700 bg-slate-800 px-3 py-1 text-xs font-bold text-slate-200 hover:border-amber-500'
+							>
+								[ U ] Use
+							</button>
+						)}
 						{onEquip && !equipped && (
 							<button
 								type='button'

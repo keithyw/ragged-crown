@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { SpriteCanvas } from '@/components/map/SpriteCanvas'
 import { useContentStore } from '@/store/useContentStore'
 import type { Equipment, InventoryEntry } from '@/types'
-import { cn, qualifiedName } from '@/utils'
+import { cn, qualifiedName, spriteOf, usesOf } from '@/utils'
 import { ItemPreview } from './ItemPreview'
 
 // A character's inventory ([Inventory 9]): one cell per entry with its sprite
@@ -14,6 +14,7 @@ export const InventoryPanel = ({
 	selecting,
 	onTrade,
 	onDrop,
+	onUse,
 	equipment,
 	onEquip,
 	onUnequip,
@@ -29,6 +30,8 @@ export const InventoryPanel = ({
 	/** The preview offers Trade and Drop only when these are given. */
 	onTrade?: (entry: InventoryEntry) => void
 	onDrop?: (entry: InventoryEntry) => void
+	/** The preview offers Use (items with a use only) when given. */
+	onUse?: (entry: InventoryEntry) => void
 	/** While set, a click picks an entry instead of opening its preview. */
 	selecting?: { cursor: number; onPick: (entry: InventoryEntry) => void }
 }) => {
@@ -41,6 +44,7 @@ export const InventoryPanel = ({
 	const selectedKind: string | undefined =
 		selected && items.get(selected.itemId)?.kind
 	const canEquip = selectedKind === 'weapon' || selectedKind === 'armor'
+	const canUse = !!selected && usesOf(items.get(selected.itemId)).length > 0
 
 	return (
 		<div className='flex h-0 min-h-96 flex-1 flex-col rounded border border-slate-800 bg-slate-900/40 p-5'>
@@ -56,7 +60,7 @@ export const InventoryPanel = ({
 				<div className='grid grid-cols-[repeat(auto-fill,minmax(4rem,1fr))] gap-2'>
 					{entries.map((entry, index) => {
 						const def = items.get(entry.itemId)
-						const sprite = sprites.get(def?.spriteId ?? '')
+						const sprite = sprites.get(spriteOf(entry, def) ?? '')
 						return (
 							<button
 								type='button'
@@ -140,6 +144,14 @@ export const InventoryPanel = ({
 							setSelectedUid(null)
 							onDrop(selected)
 						})
+					}
+					onUse={
+						canUse && onUse
+							? () => {
+									setSelectedUid(null)
+									onUse(selected)
+								}
+							: undefined
 					}
 					equipped={equippedUids.has(selected.uid)}
 					onEquip={

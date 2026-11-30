@@ -24,7 +24,7 @@ import type {
 	Position,
 	SaveGameDocument,
 } from '@/types'
-import type { Currency, Qualifiers, TileDef } from '@shared/types'
+import type { Currency, Interaction, Qualifiers, TileDef } from '@shared/types'
 import {
 	addCurrency,
 	addPlacement,
@@ -61,6 +61,15 @@ import {
 	slotOf,
 	thingToMove,
 	unequip,
+	failureMessage,
+	isExhausted,
+	nextUseChoice,
+	passesUseCondition,
+	refillableLights,
+	resolveInteraction,
+	runUse,
+	usesOf,
+	type UseChoices,
 } from '@/utils'
 
 // TODO [Game 7]: regions (dialog files) and zones are keyed differently until
@@ -909,6 +918,79 @@ export class GameEngine extends BaseGameEngine {
 			`> ${from.name} gives ${qualifiedName(def.name, entry.qualifiers)}${quantity > 1 ? ` x${quantity}` : ''} to ${to.name}.`,
 		)
 		return 'traded'
+	}
+
+	/**
+	 * The use command, step one ([Game 33]): the use that would run for an
+	 * entry in a character's pack, or why none can. A refused try costs a
+	 * minute and is logged; picking one costs nothing until it is finished.
+	 */
+	public startUse(
+		userId: string,
+		uid?: string,
+	): { refused: string } | { use?: Interaction } {
+		const store = useGameStore.getState()
+		const user = store.party.find((c) => c.id === userId)
+		if (!user) return {}
+		const refuse = (message: string) => {
+			store.passTime(1)
+			store.addLog(`> ${message}`)
+			return { refused: message }
+		}
+		if (hasStatus(user, 'dead')) return refuse(`${user.name} is dead!`)
+		if (hasStatus(user, 'unconscious')) {
+			return refuse(`${user.name} is unconscious!`)
+		}
+		// With no entry, only the character is checked.
+		if (!uid) return {}
+
+		const items = useContentStore.getState().items
+		const entry = user.inventory?.find((e) => e.uid === uid)
+		const def = items.get(entry?.itemId ?? '')
+		const uses = usesOf(def).filter(
+			(i) => !isExhausted(i, store.interactionRuns[`${uid}:${i.id}`] ?? 0),
+		)
+		if (uses.length === 0) return refuse("That can't be used.")
+		const { run, failed } = resolveInteraction(uses, (c) =>
+			passesUseCondition(c, user, store.flags),
+		)
+		if (!run) {
+			return refuse(failureMessage(failed, def) ?? 'Nothing happens.')
+		}
+		if (
+			nextUseChoice(run, {}) === 'light' &&
+			refillableLights(user, items).length === 0
+		) {
+			return refuse('There is nothing to refill.')
+		}
+		return { use: run }
+	}
+
+	/**
+	 * The use command, once everything is chosen: a minute passes and the use
+	 * runs. Says whether anything happened.
+	 */
+	public finishUse(
+		userId: string,
+		uid: string,
+		use: Interaction,
+		choices: UseChoices,
+	): boolean {
+		useGameStore.getState().passTime(1)
+		// Read after the clock: passing time may have changed the party.
+		const store = useGameStore.getState()
+		const result = runUse(
+			store.party,
+			userId,
+			uid,
+			use,
+			choices,
+			useContentStore.getState().items,
+		)
+		store.setParty(result.party)
+		if (result.used) store.recordRun(`${uid}:${use.id}`)
+		for (const message of result.messages) store.addLog(`> ${message}`)
+		return result.used
 	}
 
 	/**

@@ -42,6 +42,13 @@ export interface InventoryEntry {
 	quantity?: number
 	/** Weapons and armor only: rolled once on pickup, then carried ([Game 24]). */
 	qualifiers?: Qualifiers
+	/**
+	 * A carried light once lit ([Game 33]): the minutes it has left, 0 when it
+	 * is empty. Absent = never lit.
+	 */
+	light?: { minutes: number }
+	/** Uses taken from the one in use, when its def allows more than one. */
+	usesSpent?: number
 }
 
 /**

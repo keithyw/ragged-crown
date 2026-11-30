@@ -18,8 +18,11 @@ import {
 	qualifiedName,
 	slotOf,
 	statusesOf,
+	nextUseChoice,
+	refillableLights,
+	type UseChoices,
 } from '@/utils'
-import type { Currency } from '@shared/types'
+import type { Currency, Interaction } from '@shared/types'
 
 // Trading ([Inventory 21]): first the receiver (a party number), then the item.
 type TradeState =
@@ -36,6 +39,13 @@ type GiveState =
 
 // Dropping ([Inventory 22]): pick an item, then confirm.
 type DropState = null | { step: 'item' } | { step: 'confirm'; uid: string }
+
+// Using ([Game 33]): pick an item, then whatever its use asks for.
+type UseState =
+	| null
+	| { step: 'item' }
+	| { step: 'light'; uid: string; use: Interaction }
+	| { step: 'target'; uid: string; use: Interaction; choices: UseChoices }
 
 export const CharacterSheetScreen = () => {
 	const setScreen = useGameStore((state) => state.setScreen)
@@ -149,6 +159,64 @@ export const CharacterSheetScreen = () => {
 			else doEquip(uid)
 		},
 		[character, doEquip, doUnequip],
+	)
+
+	const [using, setUsing] = useState<UseState>(null)
+
+	// Asks for the next choice a use needs, or runs it once it has them all.
+	const continueUse = useCallback(
+		(uid: string, use: Interaction, choices: UseChoices) => {
+			if (!character) return
+			const next = nextUseChoice(use, choices)
+			if (next === 'light') {
+				const first = refillableLights(character, items)[0]
+				setItemCursor(
+					(character.inventory ?? []).findIndex((e) => e.uid === first?.uid),
+				)
+				setUsing({ step: 'light', uid, use })
+				setNotice('')
+			} else if (next === 'target') {
+				setUsing({ step: 'target', uid, use, choices })
+				setNotice('')
+			} else {
+				const used = getGameEngine().finishUse(character.id, uid, use, choices)
+				setUsing(null)
+				if (used) {
+					showToast()
+					setNotice('')
+				} else {
+					setNotice(useGameStore.getState().logs[0]?.replace(/^> /, '') ?? '')
+				}
+			}
+		},
+		[character, items],
+	)
+
+	// The U key, with an item picked, and the preview's Use button.
+	const startUse = useCallback(
+		(uid: string) => {
+			if (!character) return
+			const result = getGameEngine().startUse(character.id, uid)
+			if ('refused' in result) {
+				setUsing(null)
+				setNotice(result.refused)
+			} else if (result.use) continueUse(uid, result.use, {})
+		},
+		[character, continueUse],
+	)
+
+	// A click or Enter while a use is choosing from the pack.
+	const pickUseItem = useCallback(
+		(uid: string | undefined) => {
+			if (!character || !uid) return
+			if (using?.step === 'item') startUse(uid)
+			else if (using?.step === 'light') {
+				if (refillableLights(character, items).some((e) => e.uid === uid)) {
+					continueUse(using.uid, using.use, { lightUid: uid })
+				} else setNotice("That can't be refilled.")
+			}
+		},
+		[character, items, using, startUse, continueUse],
 	)
 
 	const pickDropItem = useCallback(
@@ -311,6 +379,34 @@ export const CharacterSheetScreen = () => {
 				return true
 			}
 
+			if (using) {
+				const entries = character?.inventory ?? []
+				if (key === 'Escape') {
+					setUsing(null)
+					setNotice('')
+				} else if (using.step === 'target') {
+					const sorted = [...useGameStore.getState().party].sort(
+						(a, b) => a.order - b.order,
+					)
+					const to = /^[1-9]$/.test(key) ? sorted[Number(key) - 1] : undefined
+					if (to) {
+						continueUse(using.uid, using.use, {
+							...using.choices,
+							targetId: to.id,
+						})
+					}
+				} else if (key === 'ArrowLeft' || key === 'ArrowUp') {
+					setItemCursor((c) => Math.max(0, c - 1))
+				} else if (key === 'ArrowRight' || key === 'ArrowDown') {
+					setItemCursor((c) => Math.min(entries.length - 1, c + 1))
+				} else if (key === 'Enter') {
+					// Otherwise a button left focused by a click would also fire.
+					event.preventDefault()
+					pickUseItem(entries[itemCursor]?.uid)
+				}
+				return true
+			}
+
 			if (drop) {
 				const entries = character?.inventory ?? []
 				if (key === 'Escape') {
@@ -350,6 +446,19 @@ export const CharacterSheetScreen = () => {
 						setNotice('There is nothing to drop.')
 					} else {
 						setDrop({ step: 'item' })
+						setItemCursor(0)
+						setNotice('')
+					}
+					return true
+				}
+				if (k === 'u' && character) {
+					const result = getGameEngine().startUse(character.id)
+					if ('refused' in result) {
+						setNotice(result.refused)
+					} else if ((character.inventory ?? []).length === 0) {
+						setNotice('There is nothing to use.')
+					} else {
+						setUsing({ step: 'item' })
 						setItemCursor(0)
 						setNotice('')
 					}
@@ -426,6 +535,9 @@ export const CharacterSheetScreen = () => {
 		pickTradeItem,
 		pickDropItem,
 		confirmDrop,
+		using,
+		continueUse,
+		pickUseItem,
 	])
 
 	const dropEntry =
@@ -485,17 +597,25 @@ export const CharacterSheetScreen = () => {
 						? 'Drop: choose an item'
 						: equipMode
 							? 'Equip: choose items'
-							: ''
+							: using?.step === 'item'
+								? 'Use: choose an item'
+								: using?.step === 'light'
+									? 'Use: choose a light to fill'
+									: using?.step === 'target'
+										? 'Use: on whom?'
+										: ''
 	const commands: [string, string][] =
-		trade?.step === 'recipient' || give?.step === 'recipient'
+		trade?.step === 'recipient' ||
+		give?.step === 'recipient' ||
+		using?.step === 'target'
 			? [
 					['1-9', 'Choose character'],
 					['ESC', 'Cancel'],
 				]
-			: trade?.step === 'item' || drop?.step === 'item'
+			: trade?.step === 'item' || drop?.step === 'item' || using
 				? [
 						['←/→', 'Select'],
-						['ENTER', trade ? 'Give' : 'Drop'],
+						['ENTER', trade ? 'Give' : drop ? 'Drop' : 'Use'],
 						['ESC', 'Cancel'],
 					]
 				: equipMode
@@ -509,6 +629,7 @@ export const CharacterSheetScreen = () => {
 								['1-4', 'Character'],
 								['T', 'Trade'],
 								['D', 'Drop'],
+								['U', 'Use'],
 								['E', 'Equip'],
 								['G', 'Give currency'],
 								['P', 'Pool currency'],
@@ -659,6 +780,7 @@ export const CharacterSheetScreen = () => {
 						}}
 						onTrade={context === 'WORLD' ? (e) => startTrade(e.uid) : undefined}
 						onDrop={context === 'WORLD' ? (e) => startDrop(e.uid) : undefined}
+						onUse={context === 'WORLD' ? (e) => startUse(e.uid) : undefined}
 						equipment={character.equipment}
 						onEquip={context === 'WORLD' ? (e) => doEquip(e.uid) : undefined}
 						onUnequip={
@@ -680,7 +802,12 @@ export const CharacterSheetScreen = () => {
 												cursor: itemCursor,
 												onPick: (entry) => toggleEquip(entry.uid),
 											}
-										: undefined
+										: using?.step === 'item' || using?.step === 'light'
+											? {
+													cursor: itemCursor,
+													onPick: (entry) => pickUseItem(entry.uid),
+												}
+											: undefined
 						}
 					/>
 					{/* Messages: reserved height so the layout doesn't jump */}
