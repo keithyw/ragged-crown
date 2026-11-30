@@ -46,6 +46,7 @@ import {
 	heldCurrencies,
 	isOnRestableBed,
 	itemRun,
+	lookAt,
 	lookupPlacementDef,
 	partyFood,
 	placementWeight,
@@ -240,6 +241,11 @@ export class GameEngine extends BaseGameEngine {
 					// ([Game 25]).
 					if (!useGameStore.getState().currentZone) return false
 					useGameStore.getState().setTalkPrompt({ step: 'direction' })
+					return true
+				case 'l':
+					// Look: asks for a direction ([Game 37]).
+					if (!useGameStore.getState().currentZone) return false
+					useGameStore.getState().setLookPrompt({ step: 'direction' })
 					return true
 				case 'm':
 				case 'M':
@@ -612,6 +618,30 @@ export class GameEngine extends BaseGameEngine {
 			return
 		}
 		this.interactiveEngine.trigger('TALK', target, defs, host)
+	}
+
+	/**
+	 * The look command, step two ([Game 37]): describes the cell one step in a
+	 * direction. The four cells beside the party are always lit.
+	 */
+	public lookToward(dx: number, dy: number): void {
+		const store = useGameStore.getState()
+		store.setLookPrompt(null)
+		store.passTime(1)
+		if (!store.currentZone) return
+		const target = {
+			x: store.playerPosition.x + dx,
+			y: store.playerPosition.y + dy,
+		}
+		const defs = useContentStore.getState()
+		const seen = lookAt(
+			store.currentZone,
+			store.runtimePlacements,
+			defs,
+			defs.monsters,
+			target,
+		)
+		store.addLog(`> ${seen}`)
 	}
 
 	/**

@@ -3,6 +3,7 @@ import { CommandList } from '@/components/commands/CommandList'
 import { EncounterViewport } from '@/components/encounter/EncounterViewport'
 import { GiveItemMenu } from '@/components/inventory/GiveItemMenu'
 import { GetPrompt } from '@/components/commands/GetPrompt'
+import { LookPrompt } from '@/components/commands/LookPrompt'
 import { MovePrompt } from '@/components/commands/MovePrompt'
 import { RestPrompt } from '@/components/commands/RestPrompt'
 import { TalkPrompt } from '@/components/commands/TalkPrompt'
@@ -38,6 +39,7 @@ export default function App() {
 	const isGetting = useGameStore((state) => state.getPrompt !== null)
 	const isTalking = useGameStore((state) => state.talkPrompt !== null)
 	const isMoving = useGameStore((state) => state.movePrompt !== null)
+	const isLooking = useGameStore((state) => state.lookPrompt !== null)
 	const isResting = useGameStore((state) => state.restPrompt !== null)
 
 	return (
@@ -66,6 +68,7 @@ export default function App() {
 			{screen === 'WORLD_MAP' && isGetting && <GetPrompt />}
 			{screen === 'WORLD_MAP' && isTalking && <TalkPrompt />}
 			{screen === 'WORLD_MAP' && isMoving && <MovePrompt />}
+			{screen === 'WORLD_MAP' && isLooking && <LookPrompt />}
 			{screen === 'WORLD_MAP' && isResting && <RestPrompt />}
 		</>
 	)

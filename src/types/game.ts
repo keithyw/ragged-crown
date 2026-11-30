@@ -35,6 +35,9 @@ export type RestPrompt = { step: 'food' }
 /** The "talk" command's prompt ([Game 25]): a direction, or Space for the player's own cell. No character is chosen. */
 export type TalkPrompt = { step: 'direction' }
 
+/** The look command's one prompt: a direction ([Game 37]). */
+export type LookPrompt = { step: 'direction' }
+
 /** The "open" command's prompts ([Game 18]): first a direction, then, when the target needs one, a character. */
 export type OpenPrompt =
 	{ step: 'direction' } | { step: 'character'; pos: { x: number; y: number } }
