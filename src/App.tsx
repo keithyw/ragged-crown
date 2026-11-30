@@ -6,6 +6,7 @@ import { GetPrompt } from '@/components/commands/GetPrompt'
 import { LookPrompt } from '@/components/commands/LookPrompt'
 import { MovePrompt } from '@/components/commands/MovePrompt'
 import { RestPrompt } from '@/components/commands/RestPrompt'
+import { SearchPrompt } from '@/components/commands/SearchPrompt'
 import { TalkPrompt } from '@/components/commands/TalkPrompt'
 import { OpenPrompt } from '@/components/commands/OpenPrompt'
 import { EventLog } from '@/components/log/EventLog'
@@ -40,6 +41,7 @@ export default function App() {
 	const isTalking = useGameStore((state) => state.talkPrompt !== null)
 	const isMoving = useGameStore((state) => state.movePrompt !== null)
 	const isLooking = useGameStore((state) => state.lookPrompt !== null)
+	const isSearching = useGameStore((state) => state.searchPrompt !== null)
 	const isResting = useGameStore((state) => state.restPrompt !== null)
 
 	return (
@@ -69,6 +71,7 @@ export default function App() {
 			{screen === 'WORLD_MAP' && isTalking && <TalkPrompt />}
 			{screen === 'WORLD_MAP' && isMoving && <MovePrompt />}
 			{screen === 'WORLD_MAP' && isLooking && <LookPrompt />}
+			{screen === 'WORLD_MAP' && isSearching && <SearchPrompt />}
 			{screen === 'WORLD_MAP' && isResting && <RestPrompt />}
 		</>
 	)

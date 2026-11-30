@@ -38,6 +38,10 @@ export type TalkPrompt = { step: 'direction' }
 /** The look command's one prompt: a direction ([Game 37]). */
 export type LookPrompt = { step: 'direction' }
 
+/** The search command's prompts ([Game 38]): a direction, then who searches. */
+export type SearchPrompt =
+	{ step: 'direction' } | { step: 'character'; pos: { x: number; y: number } }
+
 /** The "open" command's prompts ([Game 18]): first a direction, then, when the target needs one, a character. */
 export type OpenPrompt =
 	{ step: 'direction' } | { step: 'character'; pos: { x: number; y: number } }

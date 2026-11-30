@@ -4,13 +4,9 @@ import { useGameStore } from '@/store/useGameStore'
 
 const DIRECTIONS: Record<string, [number, number]> = {
 	ArrowUp: [0, -1],
-	w: [0, -1],
 	ArrowDown: [0, 1],
-	s: [0, 1],
 	ArrowLeft: [-1, 0],
-	a: [-1, 0],
 	ArrowRight: [1, 0],
-	d: [1, 0],
 	// The player's own cell, for picking the thing. Not a way to push.
 	' ': [0, 0],
 }
@@ -46,8 +42,8 @@ export const MovePrompt = () => {
 	return (
 		<div className='fixed bottom-6 left-1/2 z-40 -translate-x-1/2 rounded border border-amber-500 bg-slate-900 px-4 py-2 font-mono text-xs text-amber-300 shadow-2xl'>
 			{prompt.step === 'direction'
-				? 'Move - which direction? [Arrows / WASD] • [SPACE] Here • [ESC] Cancel'
-				: 'Push which way? [Arrows / WASD] • [ESC] Cancel'}
+				? 'Move - which direction? [Arrows] • [SPACE] Here • [ESC] Cancel'
+				: 'Push which way? [Arrows] • [ESC] Cancel'}
 		</div>
 	)
 }

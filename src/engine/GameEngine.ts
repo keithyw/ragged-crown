@@ -201,19 +201,15 @@ export class GameEngine extends BaseGameEngine {
 
 			switch (key) {
 				case 'ArrowUp':
-				case 'w':
 					this.movePlayer(0, -1)
 					return true
 				case 'ArrowDown':
-				case 's':
 					this.movePlayer(0, 1)
 					return true
 				case 'ArrowLeft':
-				case 'a':
 					this.movePlayer(-1, 0)
 					return true
 				case 'ArrowRight':
-				case 'd':
 					this.movePlayer(1, 0)
 					return true
 				case 'e':
@@ -246,6 +242,12 @@ export class GameEngine extends BaseGameEngine {
 					// Look: asks for a direction ([Game 37]).
 					if (!useGameStore.getState().currentZone) return false
 					useGameStore.getState().setLookPrompt({ step: 'direction' })
+					return true
+				case 's':
+					// Search: asks for a direction, Space for the player's own cell,
+					// then who searches ([Game 38]).
+					if (!useGameStore.getState().currentZone) return false
+					useGameStore.getState().setSearchPrompt({ step: 'direction' })
 					return true
 				case 'm':
 				case 'M':
@@ -642,6 +644,77 @@ export class GameEngine extends BaseGameEngine {
 			target,
 		)
 		store.addLog(`> ${seen}`)
+	}
+
+	/**
+	 * The search command, step two ([Game 38]): looks at the cell one step in a
+	 * direction (`0, 0` is the player's own cell). Only an object, space or
+	 * portal on top can be searched, and a character is asked for whether or not
+	 * it hides anything. An invisible one with nothing to find reads as the empty
+	 * ground it looks like.
+	 */
+	public searchToward(dx: number, dy: number): void {
+		const store = useGameStore.getState()
+		const target = {
+			x: store.playerPosition.x + dx,
+			y: store.playerPosition.y + dy,
+		}
+		const stack = store.runtimePlacements[cellKey(target.x, target.y)]
+		const top = stack?.[stack.length - 1]
+		const defs = useContentStore.getState()
+		const def =
+			top?.defKind === 'object' || top?.defKind === 'portal'
+				? lookupPlacementDef(defs, top)
+				: undefined
+		const isUnseen =
+			def?.kind === 'object' &&
+			def.isInvisible &&
+			this.interactiveEngine.requirementFor(
+				'SEARCH',
+				target,
+				defs,
+				this.interactionHost(),
+			) === 'none'
+		if (!def || isUnseen) {
+			store.setSearchPrompt(null)
+			store.passTime(1)
+			store.addLog('> Search what?')
+			return
+		}
+		store.setSearchPrompt({ step: 'character', pos: target })
+	}
+
+	/**
+	 * The search command, step three: the chosen party member (1-based, by order)
+	 * searches the cell.
+	 */
+	public searchWith(pos: Position, partyNumber: number): void {
+		const store = useGameStore.getState()
+		const chosen = [...store.party].sort((a, b) => a.order - b.order)[
+			partyNumber - 1
+		]
+		if (!chosen) return
+		// A refused try costs a minute too ([Time 3]).
+		store.passTime(1)
+		const member = useGameStore
+			.getState()
+			.party.find((c) => c.id === chosen.id)!
+		// As with open, the dead and unconscious can't ([Status 3]); the prompt
+		// stays open for someone else.
+		if (hasStatus(member, 'dead') || hasStatus(member, 'unconscious')) {
+			const state = hasStatus(member, 'dead') ? 'dead' : 'unconscious'
+			store.addLog(`> ${member.name} is ${state}!`)
+			return
+		}
+		store.setSearchPrompt(null)
+		const found = this.interactiveEngine.trigger(
+			'SEARCH',
+			pos,
+			useContentStore.getState(),
+			this.interactionHost(),
+			member,
+		)
+		if (!found) store.addLog(`> ${member.name} finds nothing.`)
 	}
 
 	/**

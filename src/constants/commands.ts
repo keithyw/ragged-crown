@@ -5,7 +5,7 @@ export interface CommandHelp {
 
 /** The keys that work while exploring, for the command list on the map screen. */
 export const WORLD_COMMANDS: CommandHelp[] = [
-	{ keys: '↑ ↓ ← →  /  W A S D', label: 'Move' },
+	{ keys: '↑ ↓ ← →', label: 'Move' },
 	{ keys: 'E', label: 'Enter (stand on a door, stairs or other portal)' },
 	{ keys: 'Bump', label: 'Walk into a person or object to interact' },
 	{ keys: 'O', label: 'Open (a chest or other object, then a direction)' },
@@ -13,6 +13,7 @@ export const WORLD_COMMANDS: CommandHelp[] = [
 	{ keys: 'Shift + G', label: 'Get all (the items on top, then a direction)' },
 	{ keys: 'T', label: 'Talk (to a person or object, then a direction)' },
 	{ keys: 'L', label: 'Look (then a direction)' },
+	{ keys: 'S', label: 'Search (then a direction, and who searches)' },
 	{ keys: 'M', label: 'Move (pick a thing, then push it one space)' },
 	{ keys: 'R', label: 'Rest (8 hours; eats food away from a bed)' },
 	{ keys: 'C', label: 'Character sheet' },

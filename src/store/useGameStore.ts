@@ -15,6 +15,7 @@ import type {
 	OpenPrompt,
 	TalkPrompt,
 	LookPrompt,
+	SearchPrompt,
 	PlanningSubPhase,
 	PlayerCharacter,
 	Position,
@@ -51,6 +52,8 @@ interface GameState {
 	talkPrompt: TalkPrompt | null
 	/** The look command is waiting for a direction ([Game 37]). */
 	lookPrompt: LookPrompt | null
+	/** The search command is waiting for a direction or a character ([Game 38]). */
+	searchPrompt: SearchPrompt | null
 	inspectedCharacterId: string | null
 	inspectedContext: CharacterSheetContext
 	isMapLoading: boolean
@@ -101,6 +104,7 @@ interface GameState {
 	setGetPrompt: (prompt: GetPrompt | null) => void
 	setTalkPrompt: (prompt: TalkPrompt | null) => void
 	setLookPrompt: (prompt: LookPrompt | null) => void
+	setSearchPrompt: (prompt: SearchPrompt | null) => void
 	setMovePrompt: (prompt: MovePrompt | null) => void
 	setRestPrompt: (prompt: RestPrompt | null) => void
 	setInspectedCharacter: (
@@ -137,6 +141,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	getPrompt: null,
 	talkPrompt: null,
 	lookPrompt: null,
+	searchPrompt: null,
 	movePrompt: null,
 	restPrompt: null,
 	inspectedCharacterId: null,
@@ -232,6 +237,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setGetPrompt: (getPrompt) => set({ getPrompt }),
 	setTalkPrompt: (talkPrompt) => set({ talkPrompt }),
 	setLookPrompt: (lookPrompt) => set({ lookPrompt }),
+	setSearchPrompt: (searchPrompt) => set({ searchPrompt }),
 	setMovePrompt: (movePrompt) => set({ movePrompt }),
 	setRestPrompt: (restPrompt) => set({ restPrompt }),
 	setParty: (party) => set({ party }),
@@ -269,6 +275,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 			getPrompt: null,
 			talkPrompt: null,
 			lookPrompt: null,
+			searchPrompt: null,
 			movePrompt: null,
 			restPrompt: null,
 			flags: {},
