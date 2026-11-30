@@ -1109,11 +1109,14 @@ export class GameEngine extends BaseGameEngine {
 		const character = store.party.find((c) => c.id === characterId)
 		if (!character || !slotOf(character, uid)) return false
 		const entry = character.inventory?.find((e) => e.uid === uid)
+		const items = useContentStore.getState().items
 		store.setParty(
-			store.party.map((c) => (c.id === characterId ? unequip(c, uid) : c)),
+			store.party.map((c) =>
+				c.id === characterId ? unequip(c, uid, items) : c,
+			),
 		)
 		store.addLog(
-			`> ${character.name} takes off ${entryName(useContentStore.getState().items.get(entry?.itemId ?? '')?.name, entry?.qualifiers)}.`,
+			`> ${character.name} takes off ${entryName(items.get(entry?.itemId ?? '')?.name, entry?.qualifiers)}.`,
 		)
 		return true
 	}

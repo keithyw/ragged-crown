@@ -1,5 +1,6 @@
 import type { Qualifiers, RandomRoll } from '@shared/types'
 import { ATTRIBUTE_EFFECTS } from '@/constants'
+import { sameQualifiers } from './qualifiers'
 import { tableModifier } from './stats'
 import type {
 	Equipment,
@@ -19,6 +20,7 @@ type EquipInfo = {
 	isTwoHanded?: boolean
 	/** An item that is a light is held like a one-handed weapon ([Game 36]). */
 	light?: object
+	maxQuantity?: number
 }
 type EquipLookup = Map<string, EquipInfo>
 
@@ -131,6 +133,46 @@ const equipProblem = (
 }
 
 /**
+ * Puts an unlit light that has just left a hand back into a pile it matches
+ * ([Game 36]). A lit or empty one keeps to itself.
+ */
+const stowLights = (
+	before: PlayerCharacter,
+	after: PlayerCharacter,
+	defs: EquipLookup,
+): PlayerCharacter => {
+	let next = after
+	for (const uid of Object.values(before.equipment ?? {})) {
+		const inventory = next.inventory ?? []
+		const loose = inventory.find((e) => e.uid === uid)
+		if (!loose || slotOf(next, uid) || loose.light) continue
+		const def = defs.get(loose.itemId)
+		const max = def?.maxQuantity
+		if (!def?.light || max === undefined) continue
+		const count = loose.quantity ?? 1
+		const pile = inventory.find(
+			(e) =>
+				e.uid !== uid &&
+				e.itemId === loose.itemId &&
+				!e.light &&
+				!slotOf(next, e.uid) &&
+				sameQualifiers(e.qualifiers, loose.qualifiers) &&
+				(e.quantity ?? 1) + count <= max,
+		)
+		if (!pile) continue
+		next = {
+			...next,
+			inventory: inventory.flatMap((e) => {
+				if (e.uid === uid) return []
+				if (e.uid !== pile.uid) return [e]
+				return [{ ...e, quantity: (e.quantity ?? 1) + count }]
+			}),
+		}
+	}
+	return next
+}
+
+/**
  * Equips a weapon or armor piece ([Inventory 40], [Inventory 41]). The piece
  * stays in the inventory; only the mark is set.
  *
@@ -141,9 +183,20 @@ const equipProblem = (
  *   and a shield. A one-handed weapon goes in a free hand; with both full, the
  *   first equipped weapon in the inventory array is unequipped.
  * - A light takes a hand like a one-handed weapon. One from a pile is split off
- *   and held, so the rest stay stowed.
+ *   and held, so the rest stay stowed. An unlit one that is displaced goes back.
  */
 export const equip = (
+	character: PlayerCharacter,
+	uid: string,
+	defs: EquipLookup,
+): EquipResult => {
+	const result = place(character, uid, defs)
+	if ('problem' in result) return result
+	return { character: stowLights(character, result.character, defs) }
+}
+
+/** The equip rules themselves: where the piece goes and what makes way. */
+const place = (
 	character: PlayerCharacter,
 	uid: string,
 	defs: EquipLookup,
@@ -172,7 +225,7 @@ export const equip = (
 			// The held one takes the pile's place, so a cursor stays on it.
 			e.uid === uid ? [one, { ...e, quantity: entry.quantity! - 1 }] : [e],
 		)
-		return equip({ ...character, inventory }, one.uid, defs)
+		return place({ ...character, inventory }, one.uid, defs)
 	}
 
 	// A weapon or a light. Two-handed clears both hands and the shield; otherwise it takes
@@ -203,20 +256,23 @@ export const equip = (
 }
 
 /**
- * Takes a piece off: only the mark goes, the entry stays in the inventory.
- * Taking the cloak off takes the brooch off too.
+ * Takes a piece off: only the mark goes, the entry stays in the inventory
+ * (an unlit light rejoins its pile). Taking the cloak off takes the brooch off
+ * too.
  */
 export const unequip = (
 	character: PlayerCharacter,
 	uid: string,
+	defs: EquipLookup,
 ): PlayerCharacter => {
 	const slot = slotOf(character, uid)
 	if (!slot) return character
 	const slots: EquipmentSlot[] = slot === 'cloak' ? ['cloak', 'brooch'] : [slot]
-	return {
+	const bare = {
 		...character,
 		equipment: without(character.equipment ?? {}, slots),
 	}
+	return stowLights(character, bare, defs)
 }
 
 /**
