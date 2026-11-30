@@ -8,6 +8,8 @@ type Appearance = Pick<BaseDef, 'name' | 'glyph' | 'spriteId'>
 
 interface MapSquareProps {
 	isPlayer: boolean
+	/** Out of sight, or out of the light. */
+	isHidden?: boolean
 	terrain?: Appearance
 	/** The top of the cell's stack. */
 	top?: Appearance
@@ -31,7 +33,12 @@ export const Layer = ({ def }: { def: Appearance }) => {
 	)
 }
 
-export const MapSquare = ({ isPlayer, terrain, top }: MapSquareProps) => {
+export const MapSquare = ({
+	isPlayer,
+	isHidden,
+	terrain,
+	top,
+}: MapSquareProps) => {
 	const hasTopSprite = useContentStore(
 		(s) => !!top?.spriteId && s.sprites.has(top.spriteId),
 	)
@@ -48,6 +55,11 @@ export const MapSquare = ({ isPlayer, terrain, top }: MapSquareProps) => {
 				@
 			</div>
 		)
+	}
+
+	// Nothing of a hidden cell is drawn, not even its name on hover.
+	if (isHidden) {
+		return <div className={cn(baseSquare, 'bg-black')} />
 	}
 
 	// A top glyph covers the cell (DATA-MODEL 2.1). A top sprite is drawn over
