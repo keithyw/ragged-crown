@@ -16,6 +16,7 @@ import type { FlagValue, PlayerCharacter, Position, PoolItem } from '@/types'
 import { cellKey, lookupPlacementDef, type DefLookup } from '@/utils/content'
 import {
 	addPlacement,
+	switchLook,
 	removeObjectByUid,
 	removePlacement,
 	type PlacementMap,
@@ -186,6 +187,8 @@ export class InteractionEngine {
 	 * Runs what a trigger does on the top placement of a cell (DATA-MODEL 4.1).
 	 * Returns true when the cell had an interaction for this trigger, whether
 	 * it ran or its conditions failed, so the caller knows it was handled.
+	 * `picked` is the item a character chose to use on it ([Game 32]); HAS_ITEM
+	 * then checks that item only.
 	 */
 	public trigger(
 		on: InteractionType,
@@ -193,13 +196,14 @@ export class InteractionEngine {
 		defs: DefLookup,
 		host: InteractionHost,
 		actor?: PlayerCharacter,
+		picked?: string,
 	): boolean {
 		const found = this.activeInteractions(on, pos, defs, host)
 		if (!found) return false
 		const { top, def, candidates } = found
 
 		const { run, failed } = resolveInteraction(candidates, (c) =>
-			this.conditionPasses(c, host, top, actor),
+			this.conditionPasses(c, host, top, actor, picked),
 		)
 		if (run) {
 			// Gives are rolled before any action runs. A failed item is left out
@@ -224,6 +228,8 @@ export class InteractionEngine {
 			})
 			const pool = buildPool(gives, defs.items)
 			if (pool.length > 0) host.openGivePool(pos, pool)
+		} else if (picked !== undefined) {
+			host.log('> Cannot use item on this!')
 		} else {
 			host.log(`> ${failureMessage(failed, def) ?? 'Nothing happens.'}`)
 		}
@@ -249,6 +255,7 @@ export class InteractionEngine {
 		host: InteractionHost,
 		placement: Placement,
 		actor?: PlayerCharacter,
+		picked?: string,
 	): boolean {
 		switch (condition.type) {
 			case 'FLAG_SET':
@@ -272,6 +279,8 @@ export class InteractionEngine {
 				}
 				if (!wanted.itemId) return false
 				const itemId = wanted.itemId
+				// Using an item on something checks the one picked ([Game 32]).
+				if (picked !== undefined && picked !== itemId) return false
 				const holders = actor ? [actor] : host.getParty()
 				return (
 					holders.reduce((sum, c) => sum + countCarried(c, itemId), 0) >=
@@ -333,6 +342,9 @@ export class InteractionEngine {
 				return
 			case 'MODIFY_ATTRIBUTE':
 				this.modifyAttribute(action, host)
+				return
+			case 'SWITCH_LOOK':
+				host.setPlacements(switchLook(host.getPlacements(), pos, placement.uid))
 				return
 			case 'REMOVE_SELF':
 				host.setPlacements(

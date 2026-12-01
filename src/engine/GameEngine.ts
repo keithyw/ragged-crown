@@ -250,6 +250,13 @@ export class GameEngine extends BaseGameEngine {
 					if (!useGameStore.getState().currentZone) return false
 					useGameStore.getState().setSearchPrompt({ step: 'direction' })
 					return true
+				case 'u':
+				case 'U':
+					// Use an object: asks for a direction, then who uses it
+					// ([Game 32]).
+					if (!useGameStore.getState().currentZone) return false
+					useGameStore.getState().setObjectUsePrompt({ step: 'direction' })
+					return true
 				case 'm':
 				case 'M':
 					// Move: pick a thing, then which way to push it ([Game 31]).
@@ -724,6 +731,108 @@ export class GameEngine extends BaseGameEngine {
 			member,
 		)
 		if (!found) store.addLog(`> ${member.name} finds nothing.`)
+	}
+
+	/**
+	 * The use command, step two ([Game 32]): looks at the cell one step in a
+	 * direction. Only an object, space or portal on top with a use that can still
+	 * run asks for a character.
+	 */
+	public objectUseToward(dx: number, dy: number): void {
+		const store = useGameStore.getState()
+		const target = {
+			x: store.playerPosition.x + dx,
+			y: store.playerPosition.y + dy,
+		}
+		const stack = store.runtimePlacements[cellKey(target.x, target.y)]
+		const top = stack?.[stack.length - 1]
+		const isUsable =
+			(top?.defKind === 'object' || top?.defKind === 'portal') &&
+			this.interactiveEngine.requirementFor(
+				'USE',
+				target,
+				useContentStore.getState(),
+				this.interactionHost(),
+			) !== 'none'
+		if (!isUsable) {
+			store.setObjectUsePrompt(null)
+			store.passTime(1)
+			store.addLog('> Use what?')
+			return
+		}
+		store.setObjectUsePrompt({ step: 'character', pos: target })
+	}
+
+	/**
+	 * The use command, step three: the chosen party member (1-based, by order).
+	 * When the object checks for an item they pick one next; otherwise it is used
+	 * at once.
+	 */
+	public objectUseBy(pos: Position, partyNumber: number): void {
+		const store = useGameStore.getState()
+		const chosen = [...store.party].sort((a, b) => a.order - b.order)[
+			partyNumber - 1
+		]
+		if (!chosen) return
+		// The dead and unconscious can't ([Status 3]). A refused try costs a
+		// minute ([Time 3]) and the prompt stays open for someone else.
+		if (hasStatus(chosen, 'dead') || hasStatus(chosen, 'unconscious')) {
+			const state = hasStatus(chosen, 'dead') ? 'dead' : 'unconscious'
+			store.passTime(1)
+			store.addLog(`> ${chosen.name} is ${state}!`)
+			return
+		}
+		const defs = useContentStore.getState()
+		const requirement = this.interactiveEngine.requirementFor(
+			'USE',
+			pos,
+			defs,
+			this.interactionHost(),
+		)
+		if (requirement === 'character') {
+			if (!chosen.inventory?.length) {
+				store.addLog(`> ${chosen.name} carries nothing.`)
+				return
+			}
+			store.setObjectUsePrompt({ step: 'item', pos, characterId: chosen.id })
+			return
+		}
+		store.setObjectUsePrompt(null)
+		store.passTime(1)
+		const member = useGameStore
+			.getState()
+			.party.find((c) => c.id === chosen.id)!
+		this.interactiveEngine.trigger(
+			'USE',
+			pos,
+			defs,
+			this.interactionHost(),
+			member,
+		)
+	}
+
+	/** The use command, step four: the item they use on it, an inventory entry. */
+	public objectUseItem(pos: Position, characterId: string, uid: string): void {
+		const store = useGameStore.getState()
+		store.setObjectUsePrompt(null)
+		store.passTime(1)
+		// Read after the minute, which may have burnt a light out.
+		const member = useGameStore
+			.getState()
+			.party.find((c) => c.id === characterId)
+		const entry = member?.inventory?.find((e) => e.uid === uid)
+		if (!member || !entry) {
+			store.addLog('> Cannot use item on this!')
+			return
+		}
+		this.interactiveEngine.trigger(
+			'USE',
+			pos,
+			useContentStore.getState(),
+			this.interactionHost(),
+			member,
+			entry.itemId,
+		)
 	}
 
 	/**

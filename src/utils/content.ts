@@ -7,6 +7,7 @@ import type {
 	TileDef,
 } from '@shared/types'
 import type { StoredDoc } from '@/services/ContentSource'
+import type { RuntimePlacement } from '@/types'
 
 // Runtime helper, copied from the tools (`lib/utils/Zonegrid.ts`): the shared
 // types are types only. "x,y", x first, no spaces; only build keys with this.
@@ -22,14 +23,25 @@ export interface DefLookup {
 	entities: Map<string, StoredDoc<EntityDef>>
 }
 
-/** A placement's def: `defKind` picks the collection, `defId` the `_id`. */
+/**
+ * A placement's def: `defKind` picks the collection, `defId` the `_id`. One
+ * switched to its second look reads as the def with `altLook` laid over it
+ * (tools DATA-MODEL.md 14.2), so the map, look, sight and movement all follow.
+ */
 export const lookupPlacementDef = (
 	defs: DefLookup,
 	placement: Placement,
-): StoredDoc<PlacedDef> | undefined =>
+): StoredDoc<PlacedDef> | undefined => {
 	// Weapons and armor are stored in `items` too.
-	placement.defKind === 'item' ||
-	placement.defKind === 'weapon' ||
-	placement.defKind === 'armor'
-		? defs.items.get(placement.defId)
-		: defs.entities.get(placement.defId)
+	if (
+		placement.defKind === 'item' ||
+		placement.defKind === 'weapon' ||
+		placement.defKind === 'armor'
+	) {
+		return defs.items.get(placement.defId)
+	}
+	const def = defs.entities.get(placement.defId)
+	return (placement as RuntimePlacement).isAltLook && def?.kind === 'object'
+		? { ...def, ...def.altLook }
+		: def
+}

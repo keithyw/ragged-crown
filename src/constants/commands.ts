@@ -14,6 +14,7 @@ export const WORLD_COMMANDS: CommandHelp[] = [
 	{ keys: 'T', label: 'Talk (to a person or object, then a direction)' },
 	{ keys: 'L', label: 'Look (then a direction)' },
 	{ keys: 'S', label: 'Search (then a direction, and who searches)' },
+	{ keys: 'U', label: 'Use (then a direction, and who uses it)' },
 	{ keys: 'M', label: 'Move (pick a thing, then push it one space)' },
 	{ keys: 'R', label: 'Rest (8 hours; eats food away from a bed)' },
 	{ keys: 'C', label: 'Character sheet' },

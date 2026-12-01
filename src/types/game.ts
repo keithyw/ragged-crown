@@ -1,3 +1,5 @@
+import type { Placement } from '@shared/types'
+
 export interface GameTime {
 	year: number
 	month: number
@@ -41,6 +43,21 @@ export type LookPrompt = { step: 'direction' }
 /** The search command's prompts ([Game 38]): a direction, then who searches. */
 export type SearchPrompt =
 	{ step: 'direction' } | { step: 'character'; pos: { x: number; y: number } }
+
+/**
+ * A placement in a zone's runtime copy. `isAltLook`: SWITCH_LOOK has switched it
+ * to its def's second look ([Game 32]); never in zone data.
+ */
+export type RuntimePlacement = Placement & { isAltLook?: true }
+
+/**
+ * The prompts of using an object on the map ([Game 32]): a direction, who uses
+ * it, then, when the object checks for an item, which one from their pack.
+ */
+export type ObjectUsePrompt =
+	| { step: 'direction' }
+	| { step: 'character'; pos: { x: number; y: number } }
+	| { step: 'item'; pos: { x: number; y: number }; characterId: string }
 
 /** The "open" command's prompts ([Game 18]): first a direction, then, when the target needs one, a character. */
 export type OpenPrompt =

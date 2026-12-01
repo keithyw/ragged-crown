@@ -1,4 +1,5 @@
 import type { CellKey, Placement } from '@shared/types'
+import type { RuntimePlacement } from '@/types'
 import { cellKey } from '@/utils/content'
 
 export type PlacementMap = Partial<Record<CellKey, Placement[]>>
@@ -14,6 +15,19 @@ export const addPlacement = (
 ): PlacementMap => {
 	const key = cellKey(pos.x, pos.y)
 	return { ...placements, [key]: [...(placements[key] ?? []), placement] }
+}
+
+/** Switches the placement with this `uid` to its def's second look. */
+export const switchLook = (
+	placements: PlacementMap,
+	pos: { x: number; y: number },
+	uid: string,
+): PlacementMap => {
+	const key = cellKey(pos.x, pos.y)
+	const stack = (placements[key] ?? []).map((p): RuntimePlacement =>
+		p.uid === uid ? { ...p, isAltLook: true } : p,
+	)
+	return { ...placements, [key]: stack }
 }
 
 /**
