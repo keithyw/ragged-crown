@@ -15,6 +15,8 @@ import type {
 	OpenPrompt,
 	TalkPrompt,
 	LookPrompt,
+	MerchantRuntime,
+	TradeSession,
 	SearchPrompt,
 	ObjectUsePrompt,
 	PlanningSubPhase,
@@ -43,6 +45,10 @@ interface GameState {
 	encounter: ActiveEncounter | null
 	/** Items a GIVE_ITEM interaction is handing out; the menu is open while set. */
 	givePool: GivePool | null
+	/** The party is trading with a merchant; the menu is open while set ([Merchants 6]). */
+	trade: TradeSession | null
+	/** What each placed merchant holds, by placement `uid`. Runtime only. */
+	merchantRuntimes: Record<string, MerchantRuntime>
 	/** The open command is waiting for a direction or a character. */
 	openPrompt: OpenPrompt | null
 	getPrompt: GetPrompt | null
@@ -112,6 +118,8 @@ interface GameState {
 	setSlainBy: (name: string | null) => void
 	setEncounter: (encounter: ActiveEncounter | null) => void
 	setGivePool: (pool: GivePool | null) => void
+	setTrade: (trade: TradeSession | null) => void
+	setMerchantRuntime: (uid: string, runtime: MerchantRuntime) => void
 	setOpenPrompt: (prompt: OpenPrompt | null) => void
 	setGetPrompt: (prompt: GetPrompt | null) => void
 	setTalkPrompt: (prompt: TalkPrompt | null) => void
@@ -152,6 +160,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 	givePool: null,
 	openPrompt: null,
 	getPrompt: null,
+	trade: null,
+	merchantRuntimes: {},
 	talkPrompt: null,
 	lookPrompt: null,
 	searchPrompt: null,
@@ -257,6 +267,11 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setGivePool: (givePool) => set({ givePool }),
 	setOpenPrompt: (openPrompt) => set({ openPrompt }),
 	setGetPrompt: (getPrompt) => set({ getPrompt }),
+	setTrade: (trade) => set({ trade }),
+	setMerchantRuntime: (uid, runtime) =>
+		set((state) => ({
+			merchantRuntimes: { ...state.merchantRuntimes, [uid]: runtime },
+		})),
 	setTalkPrompt: (talkPrompt) => set({ talkPrompt }),
 	setLookPrompt: (lookPrompt) => set({ lookPrompt }),
 	setSearchPrompt: (searchPrompt) => set({ searchPrompt }),
@@ -294,6 +309,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 		set({
 			currentZone: null,
 			givePool: null,
+			trade: null,
+			merchantRuntimes: {},
 			openPrompt: null,
 			getPrompt: null,
 			talkPrompt: null,

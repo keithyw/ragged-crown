@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { CommandList } from '@/components/commands/CommandList'
 import { EncounterViewport } from '@/components/encounter/EncounterViewport'
 import { GiveItemMenu } from '@/components/inventory/GiveItemMenu'
+import { TradeMenu } from '@/components/inventory/TradeMenu'
 import { GetPrompt } from '@/components/commands/GetPrompt'
 import { LookPrompt } from '@/components/commands/LookPrompt'
 import { MovePrompt } from '@/components/commands/MovePrompt'
@@ -37,6 +38,7 @@ export default function App() {
 	const screen = useGameStore((state) => state.currentScreen)
 	const inCombat = useGameStore((state) => state.encounter !== null)
 	const isGiving = useGameStore((state) => state.givePool !== null)
+	const isTrading = useGameStore((state) => state.trade !== null)
 	const isOpening = useGameStore((state) => state.openPrompt !== null)
 	const isGetting = useGameStore((state) => state.getPrompt !== null)
 	const isTalking = useGameStore((state) => state.talkPrompt !== null)
@@ -68,6 +70,7 @@ export default function App() {
 				/>
 			)}
 			{screen === 'WORLD_MAP' && isGiving && <GiveItemMenu />}
+			{screen === 'WORLD_MAP' && isTrading && <TradeMenu />}
 			{screen === 'WORLD_MAP' && isOpening && <OpenPrompt />}
 			{screen === 'WORLD_MAP' && isGetting && <GetPrompt />}
 			{screen === 'WORLD_MAP' && isTalking && <TalkPrompt />}

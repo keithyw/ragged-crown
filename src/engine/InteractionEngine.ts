@@ -128,7 +128,8 @@ export class InteractionEngine {
 
 		for (const placement of placements[cellKey(nextPos.x, nextPos.y)] ?? []) {
 			const def = lookupPlacementDef(defs, placement)
-			if (def?.kind === 'object' && def.isSolid) {
+			// A merchant is a person standing there: solid, and talked to.
+			if (def?.kind === 'merchant' || (def?.kind === 'object' && def.isSolid)) {
 				return {
 					canMove: false,
 					nextPos: currentPos,

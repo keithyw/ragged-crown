@@ -119,6 +119,19 @@ Saving happens on character creation and deletion, on Start New Game, and at the
 
 ---
 
+### 5.3 Trading ([Merchants 6])
+
+Talking (`T`) toward a **merchant** placement (`defKind: 'merchant'`) opens the trade menu instead of running an interaction. A merchant is solid, like an object, and its def is loaded with the entities (`useContentStore.entities` holds objects, portals and merchants). `TradeEngine` (`src/engine/TradeEngine.ts`) applies the pure rules in `utils/trade.ts` to the stores; `components/inventory/TradeMenu.tsx` is the bottom menu.
+
+- **Menu.** `1`-`9` picks the character who trades (the first by order to start), `B`uy and `S`ell switch the table, `P` pools everyone's coins onto the active character, Up/Down and Enter choose, Escape leaves. Buying asks a quantity when more than one is left; selling asks a quantity for a stack and then always a confirmation (`Y` / `N`). The active character's coins are shown.
+- **Prices.** The def's `value` times the placement's `priceAdjustment` (one percentage for sales and purchases), rounded, at least 1. A def with no value isn't for sale or bought.
+- **Paying.** The merchant converts coin: the price's own coins go first, then other coins from the highest that fits (500 silver pays 3 gold with 30 silver); change comes back in the price's currency (`pay`).
+- **Selling.** Only unequipped, non-quest items with a value, not coins. A specialist (blacksmith, bowyer, armorer) buys only its own kind of goods (`dealsIn`, a copy of the tools' `merchantStockProblem`). The merchant pays from what it holds, capped by `maxCurrency` in gold (absent = no limit); what the party sells joins its stock until the next restock, so it can be bought back at the same adjusted price.
+- **Runtime state** (`useGameStore.merchantRuntimes`, by placement `uid`, never in the save): the stock (every pool entry, quantities rolled from `amount`, or the top of the range with `isFixedStock`; weapons and armor get qualifiers from the zone's configuration) and the currency held. Rolled on the first trade and again on each new day, a fresh restock. `resetRuntime()` clears it.
+- **Not built:** an innkeeper and a barkeep only log that they have nothing to trade yet ([Merchants 7], [Merchants 8]); "always in stock" items.
+
+---
+
 ## 6. Combat engine
 
 `CombatEngine` (`src/engine/CombatEngine.ts`, singleton `combatEngine`, ~480 lines) is a Wizardry-style round: each party member queues an action, then the round runs all at once. State lives in `useGameStore` (`encounter`, `combatPhase`, `subPhase`, `activeCharacter`, `actionQueue`, `selectedTargetIndex`); the engine swaps one key handler per phase.

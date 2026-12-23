@@ -5,6 +5,7 @@ import {
 	getInteractionEngine,
 	inputManager,
 	InteractionEngine,
+	tradeEngine,
 	type InteractionHost,
 } from '@/engine'
 import {
@@ -627,6 +628,11 @@ export class GameEngine extends BaseGameEngine {
 		const top = stack?.[stack.length - 1]
 		const defs = useContentStore.getState()
 		const host = this.interactionHost()
+		// A merchant opens its trade menu ([Merchants 6]).
+		if (top?.defKind === 'merchant') {
+			tradeEngine.open(top)
+			return
+		}
 		if (
 			top?.defKind !== 'object' ||
 			this.interactiveEngine.requirementFor('TALK', target, defs, host) ===

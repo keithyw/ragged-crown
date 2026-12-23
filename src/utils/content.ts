@@ -1,6 +1,7 @@
 import type {
 	CellKey,
 	ItemDef,
+	MerchantDef,
 	ObjectDef,
 	Placement,
 	PortalDef,
@@ -13,7 +14,9 @@ import type { RuntimePlacement } from '@/types'
 // types are types only. "x,y", x first, no spaces; only build keys with this.
 export const cellKey = (x: number, y: number): CellKey => `${x},${y}`
 
-export type EntityDef = ObjectDef | PortalDef
+// Merchants have their own collection, but are kept with the entities in the
+// content store: they sit on the map like objects and portals.
+export type EntityDef = ObjectDef | PortalDef | MerchantDef
 export type PlacedDef = EntityDef | ItemDef
 
 /** The loaded defs, keyed by `_id` (see `useContentStore`). */

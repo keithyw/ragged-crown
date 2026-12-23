@@ -1,4 +1,4 @@
-import type { Placement } from '@shared/types'
+import type { Placement, Qualifiers } from '@shared/types'
 
 export interface GameTime {
 	year: number
@@ -36,6 +36,32 @@ export type RestPrompt = { step: 'food' }
 
 /** The "talk" command's prompt ([Game 25]): a direction, or Space for the player's own cell. No character is chosen. */
 export type TalkPrompt = { step: 'direction' }
+
+/** One line of a merchant's stock: an item, how many are left, and its qualifiers. */
+export interface StockLine {
+	uid: string
+	itemId: string
+	quantity: number
+	qualifiers?: Qualifiers
+}
+
+/**
+ * What a placed merchant is holding right now (tools DATA-MODEL.md 24.2).
+ * Rolled on the first trade and again each new day, as a fresh restock.
+ * Runtime only, keyed by the placement's `uid`.
+ */
+export interface MerchantRuntime {
+	/** The day the stock was rolled, to restock on the next. */
+	day: number
+	stock: StockLine[]
+	/** What it holds, in bronze (gold is the standard); absent cap = no limit. */
+	currency: number
+}
+
+/** The open trade: which merchant placement the party is talking to ([Merchants 6]). */
+export interface TradeSession {
+	uid: string
+}
 
 /** The look command's one prompt: a direction ([Game 37]). */
 export type LookPrompt = { step: 'direction' }

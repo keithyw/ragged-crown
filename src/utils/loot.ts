@@ -23,7 +23,7 @@ export interface LootContext {
 // Pools can list pools; the tools refuse a loop, and this is a safety net.
 const MAX_POOL_DEPTH = 10
 
-const between = (r: Range, rand: Rand) =>
+export const between = (r: Range, rand: Rand) =>
 	r.min + Math.floor(rand() * (r.max - r.min + 1))
 
 // A whole-number percentage; absent = always.

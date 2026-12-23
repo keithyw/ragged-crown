@@ -31,11 +31,12 @@ export const useContentStore = create<ContentStore>((set) => ({
 	lootTables: new Map(),
 	isLoaded: false,
 	loadDefs: async () => {
-		const [tiles, items, entities, monsters, sprites, lootTables] =
+		const [tiles, items, entities, merchants, monsters, sprites, lootTables] =
 			await Promise.all([
 				contentSource.getAll<TileDef>('tile_defs'),
 				contentSource.getAll<ItemDef>('items'),
 				contentSource.getAll<EntityDef>('entities'),
+				contentSource.getAll<EntityDef>('merchants'),
 				contentSource.getAll<MonsterDef>('monsters'),
 				contentSource.getAll<Sprite>('sprites'),
 				contentSource.getAll<LootDoc>('loot_tables'),
@@ -44,7 +45,8 @@ export const useContentStore = create<ContentStore>((set) => ({
 			tiles: byId(tiles),
 			items: byId(items),
 			sprites: byId(sprites),
-			entities: byId(entities),
+			// Objects, portals and merchants (a separate collection, one lookup).
+			entities: byId([...entities, ...merchants]),
 			monsters: byId(monsters),
 			lootTables: byId(lootTables),
 			isLoaded: true,
