@@ -3,6 +3,7 @@ import { CommandList } from '@/components/commands/CommandList'
 import { EncounterViewport } from '@/components/encounter/EncounterViewport'
 import { GiveItemMenu } from '@/components/inventory/GiveItemMenu'
 import { InnMenu } from '@/components/inventory/InnMenu'
+import { TavernMenu } from '@/components/inventory/TavernMenu'
 import { TradeMenu } from '@/components/inventory/TradeMenu'
 import { GetPrompt } from '@/components/commands/GetPrompt'
 import { LookPrompt } from '@/components/commands/LookPrompt'
@@ -40,6 +41,7 @@ export default function App() {
 	const inCombat = useGameStore((state) => state.encounter !== null)
 	const isGiving = useGameStore((state) => state.givePool !== null)
 	const isInn = useGameStore((state) => state.inn !== null)
+	const isTavern = useGameStore((state) => state.tavern !== null)
 	const isTrading = useGameStore((state) => state.trade !== null)
 	const isOpening = useGameStore((state) => state.openPrompt !== null)
 	const isGetting = useGameStore((state) => state.getPrompt !== null)
@@ -74,6 +76,7 @@ export default function App() {
 			{screen === 'WORLD_MAP' && isGiving && <GiveItemMenu />}
 			{screen === 'WORLD_MAP' && isTrading && <TradeMenu />}
 			{screen === 'WORLD_MAP' && isInn && <InnMenu />}
+			{screen === 'WORLD_MAP' && isTavern && <TavernMenu />}
 			{screen === 'WORLD_MAP' && isOpening && <OpenPrompt />}
 			{screen === 'WORLD_MAP' && isGetting && <GetPrompt />}
 			{screen === 'WORLD_MAP' && isTalking && <TalkPrompt />}

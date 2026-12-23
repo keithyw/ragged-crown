@@ -1,5 +1,11 @@
-import type { MerchantDef, Placement, RoomType } from '@shared/types'
-import { CURRENCY_VALUES, ROOMS } from '@/constants'
+import type {
+	DrinkType,
+	MealType,
+	MerchantDef,
+	Placement,
+	RoomType,
+} from '@shared/types'
+import { CURRENCY_VALUES, DRINKS, MEALS, ROOMS } from '@/constants'
 import { zoneLoaderService } from '@/services'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
@@ -18,6 +24,7 @@ import {
 	rollStock,
 	sellableEntries,
 	unitPrice,
+	type Price,
 } from '@/utils'
 import type { MerchantRuntime, PlayerCharacter } from '@/types'
 
@@ -92,6 +99,11 @@ class TradeEngine {
 		if (merchant.merchantType === 'innkeeper') {
 			this.refresh(placement)
 			store.setInn({ uid: placement.uid })
+			return
+		}
+		if (merchant.merchantType === 'barkeep') {
+			this.refresh(placement)
+			store.setTavern({ uid: placement.uid })
 			return
 		}
 		if (!TRADES_GOODS.includes(merchant.merchantType)) {
@@ -249,6 +261,83 @@ class TradeEngine {
 		)
 		game.setInn(null)
 		return { ok: true }
+	}
+
+	public closeTavern(): void {
+		useGameStore.getState().setTavern(null)
+	}
+
+	/** The character pays the barkeep: the coin joins what it holds, up to its limit. */
+	private payBarkeep(
+		placement: Placement,
+		characterId: string,
+		price: Price,
+	): TradeResult {
+		const game = useGameStore.getState()
+		const character = game.party.find((c) => c.id === characterId)
+		if (!character) return { problem: 'Nobody is at the bar.' }
+		const paid = pay(character, price)
+		if (!paid) return { problem: 'Not enough money.' }
+		const runtime = this.refresh(placement)
+		this.replaceCharacter(paid)
+		game.setMerchantRuntime(placement.uid, {
+			...runtime,
+			currency: Math.min(capOf(placement), runtime.currency + bronzeOf(price)),
+		})
+		return { ok: true }
+	}
+
+	/**
+	 * A drink or a meal ([Merchants 8]): the active character pays the base price
+	 * with the placement's adjustment. It does nothing else yet.
+	 */
+	public buyServing(
+		characterId: string,
+		kind: 'drink' | 'meal',
+		which: DrinkType | MealType,
+	): TradeResult {
+		const game = useGameStore.getState()
+		const placement = placementByUid(game.tavern?.uid ?? '')
+		if (!placement) return { problem: 'Nobody is at the bar.' }
+		const offered: readonly string[] =
+			(kind === 'drink' ? placement.drinks : placement.meals) ?? []
+		if (!offered.includes(which)) return { problem: 'That is not served.' }
+		const entry =
+			kind === 'drink' ? DRINKS[which as DrinkType] : MEALS[which as MealType]
+		const unit = unitPrice({ value: entry.price }, placement.priceAdjustment)
+		if (!unit) return { problem: 'That is not served.' }
+		const result = this.payBarkeep(placement, characterId, unit)
+		if ('problem' in result) return result
+		const character = useGameStore
+			.getState()
+			.party.find((c) => c.id === characterId)
+		game.addLog(
+			`> ${character?.name ?? 'Someone'} orders ${kind === 'drink' ? 'a drink' : 'a meal'}: ${entry.label.toLowerCase()}.`,
+		)
+		return result
+	}
+
+	/**
+	 * Buys a rumor ([Merchants 8]): its own price, not adjusted, or free. The full
+	 * text goes to the log and comes back for the menu. A rumor already heard is
+	 * read again free.
+	 */
+	public buyRumor(
+		characterId: string,
+		rumorUid: string,
+	): { text: string } | { problem: string } {
+		const game = useGameStore.getState()
+		const placement = placementByUid(game.tavern?.uid ?? '')
+		const rumor = placement?.rumors?.find((r) => r.uid === rumorUid)
+		if (!placement || !rumor) return { problem: 'Nobody is at the bar.' }
+		const heard = (game.heardRumors[placement.uid] ?? []).includes(rumorUid)
+		if (!heard && rumor.price) {
+			const result = this.payBarkeep(placement, characterId, rumor.price)
+			if ('problem' in result) return result
+		}
+		game.hearRumor(placement.uid, rumorUid)
+		game.addLog(`> Rumor: ${rumor.text}`)
+		return { text: rumor.text }
 	}
 
 	/** Who waits at this inn, until added back. */

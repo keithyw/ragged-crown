@@ -133,7 +133,7 @@ export const InnMenu = () => {
 	const coins = currencyText(character.currency ?? {})
 
 	return (
-		<div className='fixed inset-x-0 bottom-0 z-40 max-h-[55vh] overflow-y-auto border-t-2 border-amber-500 bg-slate-900 p-4 font-mono text-sm shadow-2xl'>
+		<div className='fixed inset-x-3 bottom-3 z-40 max-h-[55vh] overflow-y-auto rounded border-2 border-amber-500 bg-slate-900 p-4 font-mono text-sm shadow-2xl'>
 			<div className='mb-2 flex flex-wrap items-baseline justify-between gap-2'>
 				<h4 className='text-xs font-bold tracking-widest text-amber-500 uppercase'>
 					{innkeeper?.name ?? 'Innkeeper'} ·{' '}
@@ -148,7 +148,7 @@ export const InnMenu = () => {
 						<span
 							key={m.id}
 							className={cn(
-								i === charIndex ? 'font-bold text-amber-300' : 'text-slate-500',
+								i === charIndex ? 'font-bold text-amber-300' : 'text-slate-300',
 							)}
 						>
 							[{i + 1}] {m.name}
@@ -168,10 +168,10 @@ export const InnMenu = () => {
 			)}
 			{mode === 'rent' &&
 				(rooms.length === 0 ? (
-					<p className='py-2 text-slate-500'>No rooms are offered.</p>
+					<p className='py-2 text-slate-300'>No rooms are offered.</p>
 				) : (
 					<table className='w-full text-left'>
-						<thead className='text-xs text-slate-500'>
+						<thead className='text-xs text-slate-300'>
 							<tr>
 								<th className='pr-3 font-normal'>Room</th>
 								<th className='font-normal'>Price for the night</th>
@@ -205,7 +205,7 @@ export const InnMenu = () => {
 							)}
 						>
 							<span>{c.name}</span>
-							<span className='text-xs text-slate-500'>
+							<span className='text-xs text-slate-300'>
 								{inParty ? 'In the party' : 'Waiting here'}
 							</span>
 						</li>
@@ -214,7 +214,7 @@ export const InnMenu = () => {
 			)}
 
 			<p className='mt-2 h-4 text-xs font-bold text-rose-400'>{message}</p>
-			<p className='text-xs text-slate-600'>
+			<p className='text-xs text-yellow-400'>
 				{mode === 'main'
 					? '[R]ent a room • [M]anage party • [P]ool coins • [1-9] Character • [ESC] Leave'
 					: mode === 'rent'
@@ -232,8 +232,8 @@ export const InnMenu = () => {
 							</span>
 							? The party rests for 8 hours.
 						</p>
-						<p className='text-xs text-slate-500'>{character.name} pays.</p>
-						<p className='text-xs text-slate-600'>[Y] Rent • [N] Not now</p>
+						<p className='text-xs text-slate-300'>{character.name} pays.</p>
+						<p className='text-xs text-yellow-400'>[Y] Rent • [N] Not now</p>
 					</div>
 				</div>
 			)}

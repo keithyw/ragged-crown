@@ -52,6 +52,10 @@ interface GameState {
 	inn: TradeSession | null
 	/** Characters waiting at each inn, by the innkeeper placement's `uid`. Runtime only. */
 	innRosters: Record<string, PlayerCharacter[]>
+	/** The party is at a barkeep; the tavern menu is open while set ([Merchants 8]). */
+	tavern: TradeSession | null
+	/** Rumors heard, by the barkeep placement's `uid`: the rumors' `uid`s. Runtime only. */
+	heardRumors: Record<string, string[]>
 	/** The most characters the party may hold: its party points, a future global flag. */
 	partyLimit: number
 	/** What each placed merchant holds, by placement `uid`. Runtime only. */
@@ -128,6 +132,8 @@ interface GameState {
 	setTrade: (trade: TradeSession | null) => void
 	setInn: (inn: TradeSession | null) => void
 	setInnRoster: (uid: string, roster: PlayerCharacter[]) => void
+	setTavern: (tavern: TradeSession | null) => void
+	hearRumor: (uid: string, rumorUid: string) => void
 	setMerchantRuntime: (uid: string, runtime: MerchantRuntime) => void
 	setOpenPrompt: (prompt: OpenPrompt | null) => void
 	setGetPrompt: (prompt: GetPrompt | null) => void
@@ -172,6 +178,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 	trade: null,
 	inn: null,
 	innRosters: {},
+	tavern: null,
+	heardRumors: {},
 	partyLimit: STARTING_PARTY_LIMIT,
 	merchantRuntimes: {},
 	talkPrompt: null,
@@ -281,6 +289,14 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setGetPrompt: (getPrompt) => set({ getPrompt }),
 	setTrade: (trade) => set({ trade }),
 	setInn: (inn) => set({ inn }),
+	setTavern: (tavern) => set({ tavern }),
+	hearRumor: (uid, rumorUid) =>
+		set((state) => {
+			const heard = state.heardRumors[uid] ?? []
+			return heard.includes(rumorUid)
+				? state
+				: { heardRumors: { ...state.heardRumors, [uid]: [...heard, rumorUid] } }
+		}),
 	setInnRoster: (uid, roster) =>
 		set((state) => ({ innRosters: { ...state.innRosters, [uid]: roster } })),
 	setMerchantRuntime: (uid, runtime) =>
@@ -327,6 +343,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 			trade: null,
 			inn: null,
 			innRosters: {},
+			tavern: null,
+			heardRumors: {},
 			partyLimit: STARTING_PARTY_LIMIT,
 			merchantRuntimes: {},
 			openPrompt: null,

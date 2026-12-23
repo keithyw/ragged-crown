@@ -194,7 +194,7 @@ export const TradeMenu = () => {
 	const coins = currencyText(character.currency ?? {})
 
 	return (
-		<div className='fixed inset-x-0 bottom-0 z-40 max-h-[55vh] overflow-y-auto border-t-2 border-amber-500 bg-slate-900 p-4 font-mono text-sm shadow-2xl'>
+		<div className='fixed inset-x-3 bottom-3 z-40 max-h-[55vh] overflow-y-auto rounded border-2 border-amber-500 bg-slate-900 p-4 font-mono text-sm shadow-2xl'>
 			<div className='mb-2 flex flex-wrap items-baseline justify-between gap-2'>
 				<h4 className='text-xs font-bold tracking-widest text-amber-500 uppercase'>
 					{merchant?.name ?? 'Merchant'} · {mode === 'buy' ? 'Buy' : 'Sell'}
@@ -204,7 +204,7 @@ export const TradeMenu = () => {
 						<span
 							key={m.id}
 							className={cn(
-								i === charIndex ? 'font-bold text-amber-300' : 'text-slate-500',
+								i === charIndex ? 'font-bold text-amber-300' : 'text-slate-300',
 							)}
 						>
 							[{i + 1}] {m.name}
@@ -216,7 +216,7 @@ export const TradeMenu = () => {
 				{character.name} holds:{' '}
 				<span className='font-bold text-amber-300'>{coins || 'no coins'}</span>
 				{mode === 'sell' && runtime && Number.isFinite(runtime.currency) && (
-					<span className='text-slate-500'>
+					<span className='text-slate-300'>
 						{' '}
 						· {merchant?.name ?? 'The merchant'} can pay up to{' '}
 						{Math.floor(runtime.currency / CURRENCY_VALUES.gold)} gold more
@@ -224,12 +224,12 @@ export const TradeMenu = () => {
 				)}
 			</p>
 			{rows.length === 0 ? (
-				<p className='py-2 text-slate-500'>
+				<p className='py-2 text-slate-300'>
 					{mode === 'buy' ? 'Nothing is for sale.' : 'Nothing to sell.'}
 				</p>
 			) : (
 				<table className='w-full text-left'>
-					<thead className='text-xs text-slate-500'>
+					<thead className='text-xs text-slate-300'>
 						<tr>
 							<th className='pr-3 font-normal'>Item</th>
 							<th className='pr-3 font-normal'>
@@ -248,7 +248,7 @@ export const TradeMenu = () => {
 									i === Math.min(cursor, rows.length - 1)
 										? 'bg-amber-950/60 text-amber-300'
 										: r.blocked
-											? 'text-slate-600'
+											? 'text-slate-400'
 											: 'text-slate-300',
 								)}
 							>
@@ -261,7 +261,7 @@ export const TradeMenu = () => {
 				</table>
 			)}
 			<p className='mt-2 h-4 text-xs font-bold text-rose-400'>{message}</p>
-			<p className='text-xs text-slate-600'>
+			<p className='text-xs text-yellow-400'>
 				[1-{members.length}] Character • [B]uy • [S]ell • [P]ool coins • [↑/↓]
 				Select • [ENTER] Choose • [ESC] Leave
 			</p>
@@ -278,7 +278,7 @@ export const TradeMenu = () => {
 									{typed}
 									<span className='animate-pulse'>_</span>
 								</p>
-								<p className='text-xs text-slate-600'>
+								<p className='text-xs text-yellow-400'>
 									[0-9] Type • [ENTER] OK • [ESC] Back
 								</p>
 							</>
@@ -291,11 +291,13 @@ export const TradeMenu = () => {
 									</span>
 									?
 								</p>
-								<p className='text-xs text-slate-500'>
+								<p className='text-xs text-slate-300'>
 									{character.name} will no longer carry
 									{quantity === max ? ' any' : ' those'}.
 								</p>
-								<p className='text-xs text-slate-600'>[Y] Sell • [N] Keep it</p>
+								<p className='text-xs text-yellow-400'>
+									[Y] Sell • [N] Keep it
+								</p>
 							</>
 						)}
 					</div>
