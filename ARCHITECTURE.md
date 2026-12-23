@@ -128,7 +128,13 @@ Talking (`T`) toward a **merchant** placement (`defKind: 'merchant'`) opens the 
 - **Paying.** The merchant converts coin: the price's own coins go first, then other coins from the highest that fits (500 silver pays 3 gold with 30 silver); change comes back in the price's currency (`pay`).
 - **Selling.** Only unequipped, non-quest items with a value, not coins. A specialist (blacksmith, bowyer, armorer) buys only its own kind of goods (`dealsIn`, a copy of the tools' `merchantStockProblem`). The merchant pays from what it holds, capped by `maxCurrency` in gold (absent = no limit); what the party sells joins its stock until the next restock, so it can be bought back at the same adjusted price.
 - **Runtime state** (`useGameStore.merchantRuntimes`, by placement `uid`, never in the save): the stock (every pool entry, quantities rolled from `amount`, or the top of the range with `isFixedStock`; weapons and armor get qualifiers from the zone's configuration) and the currency held. Rolled on the first trade and again on each new day, a fresh restock. `resetRuntime()` clears it.
-- **Not built:** an innkeeper and a barkeep only log that they have nothing to trade yet ([Merchants 7], [Merchants 8]); "always in stock" items.
+- **Not built:** a barkeep only logs that it has nothing to trade yet ([Merchants 8]); "always in stock" items.
+
+**The innkeeper** ([Merchants 7]) opens `components/inventory/InnMenu.tsx` instead (`useGameStore.inn`), through the same `TradeEngine`. `1`-`9` picks who pays and `P` pools coins, as in a trade.
+
+- **(R)ent a room.** The placement's `rooms` are listed with the room's base price (`constants/rooms.ts`, a copy of the tools' `ROOMS`) and the placement's `priceAdjustment`, one currency each. After a confirmation the active character pays for the whole party (`pay`), the innkeeper's gold (capped by `maxCurrency`) goes up, 8 hours pass and everyone is healed (`restedParty`), as in a bed: never interrupted, no food, allowed in a zone that disallows rest.
+- **(M)anage party.** Each inn keeps its own roster (`useGameStore.innRosters`, by placement `uid`, runtime only). Enter on a party member leaves them at this inn (the party keeps at least one); Enter on someone waiting here adds them back while the party is under `partyLimit` (4 for now, a stand-in for the future "party points" global flag). Orders are renumbered 1, 2, 3... after each change.
+- **Not built:** recruiting NPCs at the inn ([NPCs 4]); the roster screen at the guild still caps the party at 4 on its own.
 
 ---
 

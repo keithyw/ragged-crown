@@ -1,5 +1,5 @@
-import type { MerchantDef, Placement } from '@shared/types'
-import { CURRENCY_VALUES } from '@/constants'
+import type { MerchantDef, Placement, RoomType } from '@shared/types'
+import { CURRENCY_VALUES, ROOMS } from '@/constants'
 import { zoneLoaderService } from '@/services'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
@@ -12,6 +12,8 @@ import {
 	gatherCurrency,
 	pay,
 	removeFromInventory,
+	REST_MINUTES,
+	restedParty,
 	sameQualifiers,
 	rollStock,
 	sellableEntries,
@@ -33,6 +35,15 @@ const capOf = (placement: Placement): number =>
 	placement.maxCurrency !== undefined
 		? placement.maxCurrency * CURRENCY_VALUES.gold
 		: Number.POSITIVE_INFINITY
+
+/** The party always keeps one member. */
+const MIN_PARTY_SIZE = 1
+
+/** The party in order, numbered 1, 2, 3... after someone leaves or joins. */
+const numbered = (party: PlayerCharacter[]): PlayerCharacter[] =>
+	[...party]
+		.sort((a, b) => a.order - b.order)
+		.map((c, i) => ({ ...c, order: i + 1 }))
 
 const placementByUid = (uid: string): Placement | undefined => {
 	for (const stack of Object.values(
@@ -78,6 +89,11 @@ class TradeEngine {
 		const store = useGameStore.getState()
 		const merchant = merchantOf(placement)
 		if (!merchant) return
+		if (merchant.merchantType === 'innkeeper') {
+			this.refresh(placement)
+			store.setInn({ uid: placement.uid })
+			return
+		}
 		if (!TRADES_GOODS.includes(merchant.merchantType)) {
 			store.addLog(`> ${merchant.name} has nothing to trade yet.`)
 			return
@@ -193,6 +209,83 @@ class TradeEngine {
 					],
 			currency: runtime.currency - bronzeOf(total),
 		})
+		return { ok: true }
+	}
+
+	public closeInn(): void {
+		useGameStore.getState().setInn(null)
+	}
+
+	/**
+	 * Rents a room for the night ([Merchants 7]): the active character pays the
+	 * room's price (the base price with the placement's adjustment) and the party
+	 * rests as in a bed: 8 hours, healed, never interrupted, no food.
+	 */
+	public rent(characterId: string, room: RoomType): TradeResult {
+		const game = useGameStore.getState()
+		const placement = placementByUid(game.inn?.uid ?? '')
+		const character = game.party.find((c) => c.id === characterId)
+		if (!placement || !character) return { problem: 'Nobody is at the inn.' }
+		if (!placement.rooms?.includes(room)) {
+			return { problem: 'That room is not offered.' }
+		}
+		const unit = unitPrice(
+			{ value: ROOMS[room].price },
+			placement.priceAdjustment,
+		)
+		if (!unit) return { problem: 'That room is not offered.' }
+		const paid = pay(character, unit)
+		if (!paid) return { problem: 'Not enough money.' }
+		const runtime = this.refresh(placement)
+		this.replaceCharacter(paid)
+		game.setMerchantRuntime(placement.uid, {
+			...runtime,
+			currency: Math.min(capOf(placement), runtime.currency + bronzeOf(unit)),
+		})
+		game.passTime(REST_MINUTES)
+		game.setParty(restedParty(useGameStore.getState().party))
+		game.addLog(
+			`> The party sleeps in the ${ROOMS[room].label.toLowerCase()} for 8 hours.`,
+		)
+		game.setInn(null)
+		return { ok: true }
+	}
+
+	/** Who waits at this inn, until added back. */
+	public waiting(uid: string): PlayerCharacter[] {
+		return useGameStore.getState().innRosters[uid] ?? []
+	}
+
+	/** A party member stays at the inn. The party keeps at least one. */
+	public leaveParty(characterId: string): TradeResult {
+		const game = useGameStore.getState()
+		const uid = game.inn?.uid
+		const member = game.party.find((c) => c.id === characterId)
+		if (!uid || !member) return { problem: 'Nobody is at the inn.' }
+		if (game.party.length <= MIN_PARTY_SIZE) {
+			return { problem: 'The party needs at least one member.' }
+		}
+		game.setInnRoster(uid, [...this.waiting(uid), member])
+		game.setParty(numbered(game.party.filter((c) => c.id !== characterId)))
+		return { ok: true }
+	}
+
+	/** Someone waiting at this inn joins the party, if there is room. */
+	public joinParty(characterId: string): TradeResult {
+		const game = useGameStore.getState()
+		const uid = game.inn?.uid
+		const member = uid
+			? this.waiting(uid).find((c) => c.id === characterId)
+			: undefined
+		if (!uid || !member) return { problem: 'They are not waiting here.' }
+		if (game.party.length >= game.partyLimit) {
+			return { problem: 'The party is full.' }
+		}
+		game.setInnRoster(
+			uid,
+			this.waiting(uid).filter((c) => c.id !== characterId),
+		)
+		game.setParty(numbered([...game.party, member]))
 		return { ok: true }
 	}
 

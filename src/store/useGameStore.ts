@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { STARTING_PARTY_LIMIT } from '@/constants/rooms'
 import { yearsBetween } from '@/utils/time'
 import { burnLights } from '@/utils/lights'
 import { useContentStore } from '@/store/useContentStore'
@@ -47,6 +48,12 @@ interface GameState {
 	givePool: GivePool | null
 	/** The party is trading with a merchant; the menu is open while set ([Merchants 6]). */
 	trade: TradeSession | null
+	/** The party is at an innkeeper; the inn menu is open while set ([Merchants 7]). */
+	inn: TradeSession | null
+	/** Characters waiting at each inn, by the innkeeper placement's `uid`. Runtime only. */
+	innRosters: Record<string, PlayerCharacter[]>
+	/** The most characters the party may hold: its party points, a future global flag. */
+	partyLimit: number
 	/** What each placed merchant holds, by placement `uid`. Runtime only. */
 	merchantRuntimes: Record<string, MerchantRuntime>
 	/** The open command is waiting for a direction or a character. */
@@ -119,6 +126,8 @@ interface GameState {
 	setEncounter: (encounter: ActiveEncounter | null) => void
 	setGivePool: (pool: GivePool | null) => void
 	setTrade: (trade: TradeSession | null) => void
+	setInn: (inn: TradeSession | null) => void
+	setInnRoster: (uid: string, roster: PlayerCharacter[]) => void
 	setMerchantRuntime: (uid: string, runtime: MerchantRuntime) => void
 	setOpenPrompt: (prompt: OpenPrompt | null) => void
 	setGetPrompt: (prompt: GetPrompt | null) => void
@@ -161,6 +170,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 	openPrompt: null,
 	getPrompt: null,
 	trade: null,
+	inn: null,
+	innRosters: {},
+	partyLimit: STARTING_PARTY_LIMIT,
 	merchantRuntimes: {},
 	talkPrompt: null,
 	lookPrompt: null,
@@ -268,6 +280,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setOpenPrompt: (openPrompt) => set({ openPrompt }),
 	setGetPrompt: (getPrompt) => set({ getPrompt }),
 	setTrade: (trade) => set({ trade }),
+	setInn: (inn) => set({ inn }),
+	setInnRoster: (uid, roster) =>
+		set((state) => ({ innRosters: { ...state.innRosters, [uid]: roster } })),
 	setMerchantRuntime: (uid, runtime) =>
 		set((state) => ({
 			merchantRuntimes: { ...state.merchantRuntimes, [uid]: runtime },
@@ -310,6 +325,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 			currentZone: null,
 			givePool: null,
 			trade: null,
+			inn: null,
+			innRosters: {},
+			partyLimit: STARTING_PARTY_LIMIT,
 			merchantRuntimes: {},
 			openPrompt: null,
 			getPrompt: null,
