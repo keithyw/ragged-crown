@@ -43,17 +43,14 @@ export const parseZoneGrid = (
 	zone.terrain.map((row, y) =>
 		row.map((terrainId, x) => {
 			const stack = placements[cellKey(x, y)] ?? []
-			// The topmost placement that isn't invisible: an invisible one lets
-			// what is below it (or the terrain) show through.
-			let top: ResolvedCell['top']
-			for (let i = stack.length - 1; i >= 0; i--) {
-				top = appearanceOf(defs, stack[i], monsters)
-				if (top?.kind === 'object' && top.isInvisible) {
-					top = undefined
-					continue
-				}
-				break
-			}
+			// Only the top placement is drawn. An invisible one shows the terrain,
+			// not what is below it, so a hidden encounter space doesn't give away
+			// the treasure under it (DATA-MODEL.md 2.1).
+			let top: ResolvedCell['top'] =
+				stack.length > 0
+					? appearanceOf(defs, stack[stack.length - 1], monsters)
+					: undefined
+			if (top?.kind === 'object' && top.isInvisible) top = undefined
 			return {
 				position: { x, y },
 				terrain: defs.tiles.get(terrainId),

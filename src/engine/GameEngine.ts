@@ -366,7 +366,11 @@ export class GameEngine extends BaseGameEngine {
 				}
 				return true
 			},
-			startEncounter: (groups, barrier, { keepOnWin, fleeText }) => {
+			startEncounter: (
+				groups,
+				barrier,
+				{ keepOnWin, stayOnFlee, fleeText },
+			) => {
 				const zone = get().currentZone
 				const encounter = zone && combatEngine.buildSetEncounter(zone, groups)
 				if (!encounter) return
@@ -386,7 +390,10 @@ export class GameEngine extends BaseGameEngine {
 						...groups.map((grp) => monsters.get(grp.defId)?.removalChance ?? 0),
 					)
 					const leaves =
-						outcome === 'fled' && !keepOnWin && Math.random() * 100 < chance
+						outcome === 'fled' &&
+						!keepOnWin &&
+						!stayOnFlee &&
+						Math.random() * 100 < chance
 					if (outcome === 'won') g.markBeaten(barrier.uid)
 					if ((outcome === 'won' && !keepOnWin) || leaves) {
 						g.setRuntimePlacements(

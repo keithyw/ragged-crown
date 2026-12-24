@@ -70,7 +70,11 @@ export interface InteractionHost {
 	startEncounter: (
 		groups: EncounterGroup[],
 		barrier: { pos: Position; uid: string },
-		options: { keepOnWin?: boolean; fleeText?: string },
+		options: {
+			keepOnWin?: boolean
+			stayOnFlee?: boolean
+			fleeText?: string
+		},
 	) => void
 	/**
 	 * A random encounter space's roll ([Combat 12]): the difficulty
@@ -404,7 +408,11 @@ export class InteractionEngine {
 				host.startEncounter(
 					value.groups,
 					{ pos, uid: placement.uid },
-					{ keepOnWin: value.keepOnWin, fleeText: value.fleeText },
+					{
+						keepOnWin: value.keepOnWin,
+						stayOnFlee: value.stayOnFlee,
+						fleeText: value.fleeText,
+					},
 				)
 				return
 			}

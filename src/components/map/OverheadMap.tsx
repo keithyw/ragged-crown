@@ -21,10 +21,15 @@ const CHROME_X_PX = 384 + 320 + 12 + 24 + 28 + 18
 // Body padding, panel padding and border, panel header, inner padding.
 const CHROME_Y_PX = 24 + 28 + 40 + 18
 
+// The map is always drawn in a square of this many cells, however small the
+// zone is, so the panel keeps one size and the command list below it stays in
+// view. A smaller zone is centred with padding.
+const MIN_SLOTS = 16
+
 /**
- * Whole-number sprite scale (1x to 4x) so the zone fits the window: sprites
- * stay crisp, a small zone grows, a big one shrinks, and width and height are
- * fitted separately for zones that aren't square.
+ * Whole-number sprite scale (1x to 4x) so the map square fits the window:
+ * sprites stay crisp and the scale depends only on the square, never on the
+ * zone's own shape.
  */
 const useMapScale = (width: number, height: number): number => {
 	const [win, setWin] = useState({
@@ -123,7 +128,9 @@ export const OverheadMap = ({ title = 'Overhead View' }: OverheadMapProps) => {
 	])
 
 	const { width, height } = currentZone?.dimensions || { width: 0, height: 0 }
-	const cellPx = SPRITE_SIZE * useMapScale(width, height)
+	const slots = Math.max(MIN_SLOTS, width, height)
+	const cellPx = SPRITE_SIZE * useMapScale(slots, slots)
+	const squarePx = slots * cellPx + (slots - 1) * CELL_GAP_PX
 
 	if (isMapLoading || !currentZone)
 		return (
@@ -139,29 +146,34 @@ export const OverheadMap = ({ title = 'Overhead View' }: OverheadMapProps) => {
 			<PanelHeader title={title} />
 			<div className='w-fit overflow-hidden rounded border border-slate-800/80 bg-slate-950 p-2'>
 				<div
-					className='grid gap-1'
-					style={{
-						gridTemplateColumns: `repeat(${width}, ${cellPx}px)`,
-						gridTemplateRows: `repeat(${height}, ${cellPx}px)`,
-					}}
+					className='flex items-center justify-center'
+					style={{ width: squarePx, height: squarePx }}
 				>
-					{grid.flatMap((row) =>
-						row.map((cell) => {
-							const isPlayer = isSamePosition(cell.position, playerPosition)
-							return (
-								<MapSquare
-									key={`${cell.position.x}-${cell.position.y}`}
-									terrain={cell.terrain}
-									top={cell.top}
-									isPlayer={isPlayer}
-									isHidden={
-										!visible.has(cellKey(cell.position.x, cell.position.y))
-									}
-									haze={haze?.get(cellKey(cell.position.x, cell.position.y))}
-								/>
-							)
-						}),
-					)}
+					<div
+						className='grid gap-1'
+						style={{
+							gridTemplateColumns: `repeat(${width}, ${cellPx}px)`,
+							gridTemplateRows: `repeat(${height}, ${cellPx}px)`,
+						}}
+					>
+						{grid.flatMap((row) =>
+							row.map((cell) => {
+								const isPlayer = isSamePosition(cell.position, playerPosition)
+								return (
+									<MapSquare
+										key={`${cell.position.x}-${cell.position.y}`}
+										terrain={cell.terrain}
+										top={cell.top}
+										isPlayer={isPlayer}
+										isHidden={
+											!visible.has(cellKey(cell.position.x, cell.position.y))
+										}
+										haze={haze?.get(cellKey(cell.position.x, cell.position.y))}
+									/>
+								)
+							}),
+						)}
+					</div>
 				</div>
 			</div>
 		</div>
