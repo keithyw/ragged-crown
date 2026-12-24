@@ -327,15 +327,19 @@ export class GameEngine extends BaseGameEngine {
 		const get = () => useGameStore.getState()
 		return {
 			log: (message) => get().addLog(message),
-			// The current zone's flags, in the placement's own entry
-			// ([Interactions 17]).
-			getFlag: (placement, flag) =>
-				get().zoneFlags[get().currentZone?._id ?? '']?.[
-					flagEntryKey(placement)
-				]?.[flag],
-			setFlag: (placement, flag) => {
+			// A global flag is in the saved game's world state ([Interactions 30]).
+			// Otherwise it is in the placement's own entry in the current zone's
+			// flags ([Interactions 17]).
+			getFlag: (placement, flag, flagType) =>
+				flagType === 'GLOBAL'
+					? get().savedGame?.worldState.flags[flag]
+					: get().zoneFlags[get().currentZone?._id ?? '']?.[
+							flagEntryKey(placement)
+						]?.[flag],
+			setFlag: (placement, flag, flagType, value) => {
+				if (flagType === 'GLOBAL') return get().setGlobalFlag(flag, value)
 				const zoneId = get().currentZone?._id
-				if (zoneId) get().setFlag(zoneId, flagEntryKey(placement), flag)
+				if (zoneId) get().setFlag(zoneId, flagEntryKey(placement), flag, value)
 			},
 			getRuns: (key) => get().interactionRuns[key] ?? 0,
 			recordRun: (key) => get().recordRun(key),
@@ -1429,10 +1433,17 @@ export class GameEngine extends BaseGameEngine {
 			if (isBack) game.popEntry()
 			else game.pushEntry(leftFrom)
 			game.setCurrentZone(zone)
-			game.setPlayerPosition(
-				target.pos ?? zone.startingPosition ?? DEFAULT_STARTING_POSITION,
-			)
+			const arrival =
+				target.pos ?? zone.startingPosition ?? DEFAULT_STARTING_POSITION
+			game.setPlayerPosition(arrival)
 			game.addLog(`> You ${isBack ? 'return to' : 'enter'} ${zone.name}.`)
+			// Arriving on a cell runs its WALK, like stepping onto it.
+			this.interactiveEngine.trigger(
+				'WALK',
+				arrival,
+				useContentStore.getState(),
+				this.interactionHost(),
+			)
 		} catch (e) {
 			console.error(e)
 			useGameStore.getState().addLog('> The way is blocked.')

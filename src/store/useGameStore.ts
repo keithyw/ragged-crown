@@ -117,6 +117,8 @@ interface GameState {
 		flag: string,
 		value?: FlagValue,
 	) => void
+	/** A game-wide flag, kept in the saved game's world state ([Interactions 30]). */
+	setGlobalFlag: (flag: string, value?: FlagValue) => void
 	recordRun: (key: string) => void
 	markBeaten: (uid: string) => void
 	passTime: (minutes: number) => void
@@ -227,6 +229,22 @@ export const useGameStore = create<GameState>((set, get) => ({
 				zoneFlags: {
 					...state.zoneFlags,
 					[zoneId]: { ...zone, [entry]: { ...zone[entry], [flag]: value } },
+				},
+			}
+		}),
+
+	// In memory only: writing the save to storage is the player's choice.
+	setGlobalFlag: (flag, value = true) =>
+		set((state) => {
+			if (!state.savedGame) return {}
+			const { worldState } = state.savedGame
+			return {
+				savedGame: {
+					...state.savedGame,
+					worldState: {
+						...worldState,
+						flags: { ...worldState.flags, [flag]: value },
+					},
 				},
 			}
 		}),

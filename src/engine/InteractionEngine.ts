@@ -2,6 +2,7 @@ import type {
 	Action,
 	CellKey,
 	Condition,
+	FlagType,
 	DifficultyConfig,
 	EncounterGroup,
 	GiveEntry,
@@ -45,9 +46,22 @@ import {
 /** What the interaction engine reads and changes while it runs. */
 export interface InteractionHost {
 	log: (message: string) => void
-	/** A flag in this placement's own entry in the current zone's flags. */
-	getFlag: (placement: Placement, flag: string) => FlagValue | undefined
-	setFlag: (placement: Placement, flag: string) => void
+	/**
+	 * A global flag, or with no `flagType` or ZONE, one in this placement's own
+	 * entry in the current zone's flags.
+	 */
+	getFlag: (
+		placement: Placement,
+		flag: string,
+		flagType?: FlagType,
+	) => FlagValue | undefined
+	/** A value left out is `true`. */
+	setFlag: (
+		placement: Placement,
+		flag: string,
+		flagType?: FlagType,
+		value?: FlagValue,
+	) => void
 	getRuns: (key: string) => number
 	recordRun: (key: string) => void
 	/** Whether this placement's set encounter has been won (DATA-MODEL.md 10). */
@@ -246,8 +260,9 @@ export class InteractionEngine {
 		host: InteractionHost,
 		placement: Placement,
 		flag: string,
+		flagType?: FlagType,
 	): boolean {
-		const value = host.getFlag(placement, flag)
+		const value = host.getFlag(placement, flag, flagType)
 		return value !== undefined && value !== false
 	}
 
@@ -264,9 +279,19 @@ export class InteractionEngine {
 	): boolean {
 		switch (condition.type) {
 			case 'FLAG_SET':
-				return this.isFlagSet(host, placement, condition.flag)
+				return this.isFlagSet(
+					host,
+					placement,
+					condition.flag,
+					condition.flagType,
+				)
 			case 'FLAG_NOT_SET':
-				return !this.isFlagSet(host, placement, condition.flag)
+				return !this.isFlagSet(
+					host,
+					placement,
+					condition.flag,
+					condition.flagType,
+				)
 			// The placement the interaction is on ([Currency 17]).
 			case 'ENCOUNTER_BEATEN':
 				return host.isBeaten(placement.uid)
@@ -343,7 +368,7 @@ export class InteractionEngine {
 				this.giveCurrency(action.slot, placement, host)
 				return
 			case 'SET_FLAG':
-				host.setFlag(placement, action.flag)
+				host.setFlag(placement, action.flag, action.flagType, action.value)
 				return
 			case 'MODIFY_ATTRIBUTE':
 				this.modifyAttribute(action, host)
