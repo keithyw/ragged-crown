@@ -1,11 +1,15 @@
 import { create } from 'zustand'
 import type {
 	CharacterClass,
+	Deity,
 	ItemDef,
 	LootDoc,
 	MonsterDef,
 	Race,
+	Skill,
+	Spell,
 	TileDef,
+	Trait,
 } from '@shared/types'
 import type { Sprite } from '@/types'
 import { contentSource, type StoredDoc } from '@/services/ContentSource'
@@ -24,6 +28,10 @@ interface ContentStore {
 	lootTables: ById<LootDoc>
 	races: ById<Race>
 	classes: ById<CharacterClass>
+	skills: ById<Skill>
+	traits: ById<Trait>
+	deities: ById<Deity>
+	spells: ById<Spell>
 	isLoaded: boolean
 	loadDefs: () => Promise<void>
 }
@@ -40,6 +48,10 @@ export const useContentStore = create<ContentStore>((set) => ({
 	lootTables: new Map(),
 	races: new Map(),
 	classes: new Map(),
+	skills: new Map(),
+	traits: new Map(),
+	deities: new Map(),
+	spells: new Map(),
 	isLoaded: false,
 	loadDefs: async () => {
 		const [
@@ -52,6 +64,10 @@ export const useContentStore = create<ContentStore>((set) => ({
 			lootTables,
 			races,
 			classes,
+			skills,
+			traits,
+			deities,
+			spells,
 		] = await Promise.all([
 			contentSource.getAll<TileDef>('tile_defs'),
 			contentSource.getAll<ItemDef>('items'),
@@ -62,6 +78,10 @@ export const useContentStore = create<ContentStore>((set) => ({
 			contentSource.getAll<LootDoc>('loot_tables'),
 			contentSource.getAll<Race>('races'),
 			contentSource.getAll<CharacterClass>('classes'),
+			contentSource.getAll<Skill>('skills'),
+			contentSource.getAll<Trait>('traits'),
+			contentSource.getAll<Deity>('deities'),
+			contentSource.getAll<Spell>('spells'),
 		])
 		set({
 			tiles: byId(tiles),
@@ -73,6 +93,10 @@ export const useContentStore = create<ContentStore>((set) => ({
 			lootTables: byId(lootTables),
 			races: byId(races),
 			classes: byId(classes),
+			skills: byId(skills),
+			traits: byId(traits),
+			deities: byId(deities),
+			spells: byId(spells),
 			isLoaded: true,
 		})
 	},

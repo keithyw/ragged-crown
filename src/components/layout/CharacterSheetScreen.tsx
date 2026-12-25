@@ -4,6 +4,7 @@ import { InventoryPanel } from '@/components/inventory/InventoryPanel'
 import { inputManager, getCharacterEngine, getGameEngine } from '@/engine'
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
 import { useContentStore } from '@/store/useContentStore'
+import { CharacterAbilities } from '@/components/party/CharacterAbilities'
 import { useGameStore } from '@/store/useGameStore'
 import { CURRENCIES, STATUS_LABEL } from '@/constants'
 import {
@@ -16,6 +17,7 @@ import {
 	heldCurrencies,
 	initiativeRating,
 	qualifiedName,
+	classNames,
 	levelText,
 	xpText,
 	raceName,
@@ -124,6 +126,7 @@ export const CharacterSheetScreen = () => {
 	const [equipMode, setEquipMode] = useState(false)
 	const items = useContentStore((state) => state.items)
 	const races = useContentStore((state) => state.races)
+	const classes = useContentStore((state) => state.classes)
 
 	// The quest-item check comes before the confirmation.
 	// Shared by the D key and the preview's Drop button.
@@ -660,7 +663,7 @@ export const CharacterSheetScreen = () => {
 					</h1>
 					<p className='mt-1 text-xs text-slate-500 uppercase'>
 						Level {levelText(character)} • {character.gender} •{' '}
-						{raceName(races, character.raceId)}
+						{raceName(races, character.raceId)} {classNames(classes, character)}
 					</p>
 				</div>
 				<button
@@ -767,6 +770,8 @@ export const CharacterSheetScreen = () => {
 							</div>
 						))}
 					</div>
+
+					<CharacterAbilities character={character} />
 
 					<h3 className='border-b border-slate-800 pt-2 pb-2 text-xs font-bold tracking-widest text-amber-500 uppercase'>
 						Currency

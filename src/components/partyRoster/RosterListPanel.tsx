@@ -1,4 +1,5 @@
-import { levelText } from '@/utils'
+import { useContentStore } from '@/store/useContentStore'
+import { classNames, levelText, raceName } from '@/utils'
 import type { PlayerCharacter } from '@/types'
 
 interface RosterListPanelProps {
@@ -18,6 +19,9 @@ export const RosterListPanel = ({
 	isFocused,
 	onSelectIndex,
 }: RosterListPanelProps) => {
+	const races = useContentStore((state) => state.races)
+	const classes = useContentStore((state) => state.classes)
+
 	return (
 		<div
 			className={`flex flex-1 flex-col rounded border p-4 font-mono transition-colors ${
@@ -64,8 +68,9 @@ export const RosterListPanel = ({
 										{isSelected ? '►' : ' '}
 									</span>
 									<span className='font-bold text-slate-200'>{char.name}</span>
-									<span className='text-[10px] text-slate-500'>
-										(Lvl {levelText(char)} {char.gender})
+									<span className='text-[10px] text-slate-500 capitalize'>
+										(Lvl {levelText(char)} {raceName(races, char.raceId)}{' '}
+										{classNames(classes, char)} {char.gender})
 									</span>
 								</div>
 

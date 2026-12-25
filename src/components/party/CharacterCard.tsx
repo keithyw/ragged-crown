@@ -29,7 +29,7 @@ export const CharacterCard = ({
 	return (
 		<div className='flex flex-col gap-1.5 rounded border border-slate-800 bg-slate-900 p-2 text-slate-200'>
 			{/* Top Bar: Order, Name, Class/Race */}
-			<div className='flex items-center justify-between'>
+			<div className='flex flex-wrap items-center justify-between gap-x-2'>
 				<div className='flex min-w-0 items-center gap-1.5'>
 					<span
 						className={cn(

@@ -6,13 +6,13 @@ export const generateCharacterId = () => {
 }
 
 /**
- * A race's name, from its `_id` or its business `id`. An unknown value is shown
- * as it is.
+ * A race's name, from its `_id` or its business `id`. The player never sees
+ * either, so a race that can't be found is `Unknown`.
  */
 export const raceName = (races: Map<string, Race>, race: string): string =>
 	races.get(race)?.name ??
 	[...races.values()].find((r) => r.id === race.toUpperCase())?.name ??
-	race
+	'Unknown'
 
 /** A race's `_id`, from its `_id` or business `id`. An unknown value is kept. */
 export const raceRef = (races: Map<string, Race>, race: string): string =>
