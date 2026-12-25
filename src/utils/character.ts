@@ -24,6 +24,27 @@ export const raceRef = (races: Map<string, Race>, race: string): string =>
 export const levelText = ({ classes }: Partial<PlayerCharacter>): string =>
 	classes?.map((c) => c.level).join('/') || '0'
 
+/** XP by class, `150/150` with two. With no class it is the character's own. */
+export const xpText = ({ classes, xp }: PlayerCharacter): string =>
+	classes?.length ? classes.map((c) => c.xp).join('/') : String(xp)
+
+/**
+ * XP gained (or lost) by a character. Classes split it evenly, each share
+ * rounded up like a party's share of a fight ([Classes 8]).
+ */
+export const addXp = (
+	character: PlayerCharacter,
+	amount: number,
+): PlayerCharacter => {
+	const { classes } = character
+	if (!classes?.length) return { ...character, xp: character.xp + amount }
+	const share = Math.ceil(amount / classes.length)
+	return {
+		...character,
+		classes: classes.map((c) => ({ ...c, xp: c.xp + share })),
+	}
+}
+
 /** `fighter/cleric`, empty with no class. */
 export const classNames = (
 	defs: Map<string, CharacterClass>,

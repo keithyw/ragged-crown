@@ -2,6 +2,7 @@ import type { Action, CharacterStat } from '@shared/types'
 import type { Attributes, PlayerCharacter } from '@/types'
 import { ATTRIBUTE_EFFECTS, DEFAULT_HP } from '@/constants'
 import type { ModifierTable } from '@/constants'
+import { addXp } from './character'
 import { hasStatus, withoutStatus } from './status'
 
 export type ModifyAttribute = Extract<Action, { type: 'MODIFY_ATTRIBUTE' }>
@@ -82,7 +83,7 @@ const changeStat = (
 
 	if (attribute === 'xp') {
 		return {
-			character: { ...character, xp: character.xp + amount },
+			character: addXp(character, amount),
 			message: `${name} ${amount >= 0 ? 'gains' : 'loses'} ${Math.abs(amount)} XP.`,
 		}
 	}

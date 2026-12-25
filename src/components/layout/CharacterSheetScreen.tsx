@@ -17,6 +17,7 @@ import {
 	initiativeRating,
 	qualifiedName,
 	levelText,
+	xpText,
 	raceName,
 	slotOf,
 	statusesOf,
@@ -749,7 +750,9 @@ export const CharacterSheetScreen = () => {
 						</div>
 						<div className='flex justify-between border-b border-slate-800/60 pb-1'>
 							<span className='text-slate-500'>XP:</span>
-							<span className='font-bold text-slate-200'>{character.xp}</span>
+							<span className='font-bold text-slate-200'>
+								{xpText(character)}
+							</span>
 						</div>
 					</div>
 

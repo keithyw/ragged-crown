@@ -26,7 +26,7 @@ import {
 	mitigate,
 	xpShare,
 } from '@/utils/combat'
-import { canCast } from '@/utils/character'
+import { addXp, canCast } from '@/utils/character'
 import {
 	defenseRating,
 	equippedWeapon,
@@ -593,9 +593,7 @@ export class CombatEngine {
 			return
 		}
 		store.setParty(
-			store.party.map((p) =>
-				hasStatus(p, 'dead') ? p : { ...p, xp: p.xp + share },
-			),
+			store.party.map((p) => (hasStatus(p, 'dead') ? p : addXp(p, share))),
 		)
 		for (const p of survivors) store.addLog(`> ${p.name} gains ${share} XP.`)
 		store.setCombatGains({

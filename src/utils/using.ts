@@ -190,7 +190,7 @@ export const runUse = (
 					members.set(target.id, change.character)
 					messages.push(change.message)
 					const state = (c: PlayerCharacter) =>
-						JSON.stringify([c.hp, c.sp, c.xp, c.attributes])
+						JSON.stringify([c.hp, c.sp, c.xp, c.classes, c.attributes])
 					if (state(change.character) !== state(target)) used = true
 				}
 				break
