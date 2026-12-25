@@ -16,6 +16,7 @@ import {
 	heldCurrencies,
 	initiativeRating,
 	qualifiedName,
+	levelText,
 	raceName,
 	slotOf,
 	statusesOf,
@@ -657,8 +658,8 @@ export const CharacterSheetScreen = () => {
 						{character.name}
 					</h1>
 					<p className='mt-1 text-xs text-slate-500 uppercase'>
-						Level {character.level} • {character.gender} •{' '}
-						{raceName(races, character.race)}
+						Level {levelText(character)} • {character.gender} •{' '}
+						{raceName(races, character.raceId)}
 					</p>
 				</div>
 				<button

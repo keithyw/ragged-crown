@@ -53,6 +53,7 @@ import {
 	gatherCurrency,
 	buildSave,
 	applyZoneChanges,
+	upgradeCharacter,
 	upgradeSave,
 	withoutMissingAdded,
 	withoutMissingItems,
@@ -125,8 +126,9 @@ export class GameEngine extends BaseGameEngine {
 				useContentStore.getState().loadDefs(),
 				zoneLoaderService.loadByDisplayId(regionToZoneId('starter_town')),
 			])
+			const { races } = useContentStore.getState()
 			useCharacterCreationStore.setState({
-				createdCharacters: characters,
+				createdCharacters: characters.map((c) => upgradeCharacter(c, races)),
 			})
 			useGameStore.getState().setCurrentZone(startingZone)
 			useGameStore.setState({ isMapLoading: false })
@@ -265,11 +267,11 @@ export class GameEngine extends BaseGameEngine {
 			return 'That save was made by a newer version of the game.'
 		}
 		try {
-			const save = upgradeSave(saved)
 			// Today's content, not what was loaded earlier in this session.
 			zoneLoaderService.clearCache()
 			await useContentStore.getState().loadDefs()
 			const content = useContentStore.getState()
+			const save = upgradeSave(saved, content)
 
 			const zoneIds = new Set([save.currentZoneId, ...Object.keys(save.zones)])
 			const zones = new Map<string, StoredDoc<Zone>>()

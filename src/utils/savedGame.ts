@@ -1,6 +1,7 @@
 import { GAME_VERSION } from '@/constants/version'
-import type { ItemDef, Placement } from '@shared/types'
+import type { ItemDef, Placement, Race } from '@shared/types'
 import type { PlayerCharacter, SaveGame, ZoneChanges } from '@/types'
+import { upgradeCharacter } from '@/utils/character'
 import type { PlacementMap } from '@/utils/placements'
 import { zoneChanges } from '@/utils/zoneChanges'
 
@@ -72,12 +73,35 @@ export const formatSavedAt = (savedAt: number): string => {
  * `UPGRADES[n]` takes version n + 1 to n + 2. Add one only when old progress
  * must be translated, and raise `GAME_VERSION` with it.
  */
-const UPGRADES: ((save: SaveGame) => SaveGame)[] = []
+const UPGRADES: ((save: SaveGame, content: UpgradeContent) => SaveGame)[] = [
+	// 1 to 2: the data-driven character model ([NPCs 6]).
+	(save, { races }) => ({
+		...save,
+		party: save.party.map((c) => upgradeCharacter(c, races)),
+		innRosters: Object.fromEntries(
+			Object.entries(save.innRosters).map(([uid, roster]) => [
+				uid,
+				roster.map((c) => upgradeCharacter(c, races)),
+			]),
+		),
+	}),
+]
 
-export const upgradeSave = (save: SaveGame): SaveGame => {
+/** The content an upgrade step may need to look things up in. */
+interface UpgradeContent {
+	races: Map<string, Race>
+}
+
+export const upgradeSave = (
+	save: SaveGame,
+	content: UpgradeContent,
+): SaveGame => {
 	let upgraded = save
 	for (let v = save.version; v < GAME_VERSION; v++) {
-		upgraded = { ...(UPGRADES[v - 1]?.(upgraded) ?? upgraded), version: v + 1 }
+		upgraded = {
+			...(UPGRADES[v - 1]?.(upgraded, content) ?? upgraded),
+			version: v + 1,
+		}
 	}
 	return upgraded
 }

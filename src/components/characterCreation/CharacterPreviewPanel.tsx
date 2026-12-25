@@ -1,6 +1,6 @@
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
 import { useContentStore } from '@/store/useContentStore'
-import { raceName } from '@/utils'
+import { levelText, raceName } from '@/utils'
 
 export const CharacterPreviewPanel = () => {
 	const draft = useCharacterCreationStore((state) => state.draft)
@@ -37,13 +37,13 @@ export const CharacterPreviewPanel = () => {
 				<div className='flex items-center space-x-2 text-xs'>
 					<span className='font-bold text-slate-500 uppercase'>RACE:</span>
 					<span className='text-slate-300 capitalize'>
-						{raceName(races, draft.race || 'human')}
+						{raceName(races, draft.raceId || 'HUMAN')}
 					</span>
 				</div>
 
 				<div className='flex items-center space-x-2 text-xs'>
 					<span className='font-bold text-slate-500 uppercase'>LEVEL:</span>
-					<span className='text-slate-300'>{draft.level ?? 0}</span>
+					<span className='text-slate-300'>{levelText(draft)}</span>
 				</div>
 			</div>
 

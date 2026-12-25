@@ -1,3 +1,4 @@
+import { levelText } from '@/utils'
 import type { PlayerCharacter } from '@/types'
 
 interface RosterListPanelProps {
@@ -64,7 +65,7 @@ export const RosterListPanel = ({
 									</span>
 									<span className='font-bold text-slate-200'>{char.name}</span>
 									<span className='text-[10px] text-slate-500'>
-										(Lvl {char.level} {char.gender})
+										(Lvl {levelText(char)} {char.gender})
 									</span>
 								</div>
 

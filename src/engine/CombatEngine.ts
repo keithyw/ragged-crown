@@ -8,7 +8,6 @@ import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
 import { zoneLoaderService } from '@/services/ZoneLoaderService'
 import {
-	SpellCaster,
 	type ActiveEncounter,
 	type ActiveMonster,
 	type CharacterCurrency,
@@ -27,6 +26,7 @@ import {
 	mitigate,
 	xpShare,
 } from '@/utils/combat'
+import { canCast } from '@/utils/character'
 import {
 	defenseRating,
 	equippedWeapon,
@@ -185,7 +185,7 @@ export class CombatEngine {
 			return true
 		}
 		if (key === 'c') {
-			if (SpellCaster.includes(currentChar.class as string)) {
+			if (canCast(useContentStore.getState().classes, currentChar)) {
 				this.queueOrPromptTarget('CAST_SPELL')
 				return true
 			}

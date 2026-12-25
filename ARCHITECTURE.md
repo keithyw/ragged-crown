@@ -63,7 +63,7 @@ INTRO ──► MAIN_MENU ──┬─► CHARACTER_CREATION ──► (save) �
 - **`WORLD_MAP`** renders `GameLayout` with the overhead map, the encounter viewport, the event log and the party panel. **Combat does not change the screen:** it runs inside the encounter viewport on `WORLD_MAP`. `COMBAT`, `COMBAT_PLANNING` and `SETTINGS` exist in the type but nothing sets them.
 - **Start New Game** (`GameEngine.startNewGame`): builds a `SaveGameDocument` (party ids, the character pool, `currentZoneId: 'starter_town'`, flags `is_new_game` and `intro_complete`), saves it, then `triggerCutScene('starter_town', 'intro')`.
 - **Cut scenes** (`triggerCutScene`, `CutSceneScreen`): `loadRegion` loads the zone and `public/data/dialogs/<region>.json` into `useDialogStore`; the sequence's frames are stepped with Enter/Space. A frame can carry a typed `quiz`. At the end, the sequence's `onCompleteFlag` is written into the save's `worldState.flags` (store and localStorage), then `enterWorldMode()`.
-- **Character creation** is a step wizard (name, gender, attributes) over `useCharacterCreationStore.draft`. Characters start at level 0, race defaults to human, no class (CLAUDE.md, "Game design").
+- **Character creation** is a step wizard (name, gender, attributes) over `useCharacterCreationStore.draft`. Characters start at level 0, race defaults to the HUMAN race (`raceId`, from the `races` collection), no class (CLAUDE.md, "Game design").
 
 ---
 
@@ -160,7 +160,7 @@ Talking (`T`) toward a **merchant** placement (`defKind: 'merchant'`) opens the 
 | Phase | Keys | Next |
 | --- | --- | --- |
 | `INIT` | `F` fight, `R` run | `PLANNING`, or flee back to the world |
-| `PLANNING` / `ACTION_SELECT` | `A` attack, `D` defend, `C` cast (classes `Mage`, `Cleric`, `Paladin` only, so never today), Backspace resets | Attack with one group commits at once; with several, `TARGET_SELECT` |
+| `PLANNING` / `ACTION_SELECT` | `A` attack, `D` defend, `C` cast (only with the `CLERIC` class, and no character has a class yet), Backspace resets | Attack with one group commits at once; with several, `TARGET_SELECT` |
 | `PLANNING` / `TARGET_SELECT` | Up/Down cycle living groups, Enter commits, Escape cancels | Next character, or `CONFIRMATION` after the last |
 | `CONFIRMATION` | Enter runs the round, Backspace resets planning | `EXECUTING` |
 | `EXECUTING` | none (synchronous) | `PLANNING` again, or `POST_COMBAT` |

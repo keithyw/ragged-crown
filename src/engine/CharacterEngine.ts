@@ -1,5 +1,6 @@
 import { CharacterStorageService } from '@/services'
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
+import { useContentStore } from '@/store/useContentStore'
 import {
 	DEFAULT_ATTRIBUTES,
 	STARTING_AGE_MAX,
@@ -7,7 +8,7 @@ import {
 	STARTING_XP,
 } from '@/constants'
 import type { PlayerCharacter } from '@/types'
-import { generateCharacterId, maxHitPoints } from '@/utils'
+import { generateCharacterId, maxHitPoints, raceRef } from '@/utils'
 
 export class CharacterEngine {
 	public removeCharacter(character: PlayerCharacter): void {
@@ -25,6 +26,10 @@ export class CharacterEngine {
 			...character,
 			id: generateCharacterId(),
 			order: 0,
+			raceId: raceRef(
+				useContentStore.getState().races,
+				character.raceId ?? 'HUMAN',
+			),
 			hp: { current: max, max },
 			xp: STARTING_XP,
 			isStartingCharacter: true,

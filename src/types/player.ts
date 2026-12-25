@@ -1,4 +1,4 @@
-import type { Currency, Qualifiers } from '@shared/types'
+import type { Currency, NpcClass, NpcSkill, Qualifiers } from '@shared/types'
 
 /**
  * A condition on a character or monster ([Combat 21]). Several can be held at
@@ -6,7 +6,6 @@ import type { Currency, Qualifiers } from '@shared/types'
  * one unconscious ([Status 3]); monsters only ever die.
  */
 export type Status = 'dead' | 'asleep' | 'unconscious'
-export type ClassType = 'Fighter' | 'Mage' | 'Cleric' | 'Rogue' | 'Paladin'
 
 export type GenderType = 'male' | 'female' | 'non-binary'
 export interface ResourceBar {
@@ -27,8 +26,6 @@ export interface NpcProfile {
 	isPermanent?: boolean // True for core story characters (cannot be dismissed/deleted)
 	isLocked?: boolean // User toggle to prevent accidental dismissal/deletion of hired NPCs
 }
-
-export const SpellCaster: string[] = ['Mage', 'Cleric', 'Paladin']
 
 /**
  * One cell of a character's inventory: an instance of an item, weapon or armor
@@ -112,10 +109,16 @@ export interface PlayerCharacter {
 	id: string
 	name: string
 	gender: GenderType
-	/** A race's business `id`, in any case; an `_id` also resolves. */
-	race: string
-	class?: ClassType
-	level: number
+	/**
+	 * A race's `_id`. Holds its business `id` (HUMAN) when the race couldn't be
+	 * looked up; `raceName` reads either.
+	 */
+	raceId: string
+	/** Each with its own level and XP ([NPCs 6]). None = level 0. */
+	classes?: NpcClass[]
+	skills?: NpcSkill[]
+	deityId?: string // a deity's _id
+	spellIds?: string[] // known prayers: spells' _ids
 	/** Experience; negative for a starting character ([Combat 22]). */
 	xp: number
 	/** Made in character creation, before the tutorial zones. Absent = false. */

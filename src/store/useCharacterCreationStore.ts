@@ -6,6 +6,8 @@ import {
 	STARTING_XP,
 } from '@/constants'
 import type { PlayerCharacter } from '@/types'
+import { useContentStore } from '@/store/useContentStore'
+import { raceRef } from '@/utils/character'
 import { maxHitPoints } from '@/utils/stats'
 
 interface DraftCharacterState {
@@ -33,8 +35,7 @@ export const useCharacterCreationStore = create<DraftCharacterState>(
 		draft: {
 			name: '',
 			gender: 'male',
-			race: 'human',
-			level: 0,
+			raceId: 'HUMAN',
 			hp: { current: DEFAULT_HP, max: DEFAULT_HP },
 			sp: { current: 0, max: 0 },
 			attributes: DEFAULT_ATTRIBUTES,
@@ -76,8 +77,10 @@ export const useCharacterCreationStore = create<DraftCharacterState>(
 				id: `pc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
 				name: draft.name?.trim() || 'Hero',
 				gender: draft.gender || 'male',
-				race: draft.race || 'human',
-				level: 0,
+				raceId: raceRef(
+					useContentStore.getState().races,
+					draft.raceId || 'HUMAN',
+				),
 				xp: STARTING_XP,
 				isStartingCharacter: true,
 				hp: { current: maxHp, max: maxHp },
@@ -108,8 +111,7 @@ export const useCharacterCreationStore = create<DraftCharacterState>(
 				draft: {
 					name: '',
 					gender: 'male',
-					race: 'human',
-					level: 0,
+					raceId: 'HUMAN',
 					hp: { current: DEFAULT_HP, max: DEFAULT_HP },
 					sp: { current: DEFAULT_SP, max: DEFAULT_SP },
 					attributes: DEFAULT_ATTRIBUTES,

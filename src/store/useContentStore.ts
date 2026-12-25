@@ -1,5 +1,12 @@
 import { create } from 'zustand'
-import type { ItemDef, LootDoc, MonsterDef, Race, TileDef } from '@shared/types'
+import type {
+	CharacterClass,
+	ItemDef,
+	LootDoc,
+	MonsterDef,
+	Race,
+	TileDef,
+} from '@shared/types'
 import type { Sprite } from '@/types'
 import { contentSource, type StoredDoc } from '@/services/ContentSource'
 import type { EntityDef } from '@/utils/content'
@@ -16,6 +23,7 @@ interface ContentStore {
 	/** Item pools and loot tables (DATA-MODEL.md 10), told apart by `kind`. */
 	lootTables: ById<LootDoc>
 	races: ById<Race>
+	classes: ById<CharacterClass>
 	isLoaded: boolean
 	loadDefs: () => Promise<void>
 }
@@ -31,6 +39,7 @@ export const useContentStore = create<ContentStore>((set) => ({
 	monsters: new Map(),
 	lootTables: new Map(),
 	races: new Map(),
+	classes: new Map(),
 	isLoaded: false,
 	loadDefs: async () => {
 		const [
@@ -42,6 +51,7 @@ export const useContentStore = create<ContentStore>((set) => ({
 			sprites,
 			lootTables,
 			races,
+			classes,
 		] = await Promise.all([
 			contentSource.getAll<TileDef>('tile_defs'),
 			contentSource.getAll<ItemDef>('items'),
@@ -51,6 +61,7 @@ export const useContentStore = create<ContentStore>((set) => ({
 			contentSource.getAll<Sprite>('sprites'),
 			contentSource.getAll<LootDoc>('loot_tables'),
 			contentSource.getAll<Race>('races'),
+			contentSource.getAll<CharacterClass>('classes'),
 		])
 		set({
 			tiles: byId(tiles),
@@ -61,6 +72,7 @@ export const useContentStore = create<ContentStore>((set) => ({
 			monsters: byId(monsters),
 			lootTables: byId(lootTables),
 			races: byId(races),
+			classes: byId(classes),
 			isLoaded: true,
 		})
 	},

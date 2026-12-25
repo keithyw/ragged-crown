@@ -1,7 +1,8 @@
 import { TEXT } from '@/constants'
+import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
-import { SpellCaster, type CombatPhase, type PlayerCharacter } from '@/types'
-import { cn } from '@/utils'
+import type { CombatPhase, PlayerCharacter } from '@/types'
+import { canCast, classNames, cn } from '@/utils'
 
 interface EncounterActionsSectionProps {
 	activeCharacter: number | 0
@@ -23,6 +24,7 @@ export const EncounterActionsSection = ({
 	handleRun,
 }: EncounterActionsSectionProps) => {
 	const currentCharacter = party ? party[activeCharacter] : null
+	const classes = useContentStore((state) => state.classes)
 	const encounter = useGameStore((state) => state.encounter)
 	const subPhase = useGameStore((state) => state.subPhase)
 	const hasActions = useGameStore((state) => state.actionQueue.length > 0)
@@ -54,7 +56,7 @@ export const EncounterActionsSection = ({
 							<div className='flex items-center justify-between text-xs'>
 								<span className='font-bold text-amber-400'>
 									Command for #{currentCharacter.order} {currentCharacter.name}{' '}
-									({currentCharacter.class}):
+									({classNames(classes, currentCharacter)}):
 								</span>
 								<span className='ml-2 text-[10px] text-slate-500'>
 									Member {activeCharacter + 1} of {party?.length}
@@ -73,9 +75,7 @@ export const EncounterActionsSection = ({
 								>
 									[D] Defend
 								</button>
-								{SpellCaster.find(
-									(c) => (c as string) === currentCharacter.class,
-								) && (
+								{canCast(classes, currentCharacter) && (
 									<button
 										onClick={() => handleAction('c')}
 										className='rounded bg-cyan-700 px-3 py-1 font-bold text-slate-100 hover:bg-cyan-600'

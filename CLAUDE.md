@@ -44,7 +44,7 @@ Verify changes with `tsc -b` and `pnpm lint`. Both pass cleanly today.
 
 ## Game design that shapes the code
 
-- **Characters start at level 0** with mediocre attributes, as in the AD&D module _Treasure Hunt_: the class is chosen later in play. There are no races or classes in character creation on purpose (race defaults to human). The `Race`, `ClassType` and `SpellCaster` types are leftovers from the first prototype, not unfinished work.
+- **Characters start at level 0** with mediocre attributes, as in the AD&D module _Treasure Hunt_: the class is chosen later in play. There are no races or classes in character creation on purpose (race defaults to human). Races and classes are content from the tools; a character holds them by `_id` ([NPCs 6]).
 - **The party is capped at 4** (hard-coded in `PartyRosterScreen` for now).
 - **Story start:** young teens in a peaceful village; a strange figure and his minion kill the village elder (one character's father). The intro is the `intro` sequence in `public/data/dialogs/starter_town.json`.
 - **Modes:** the game waits for keyboard input and behaves differently per screen or mode (world map, combat, cut scene, character screens). `currentScreen` in `useGameStore` selects what `App.tsx` renders.
