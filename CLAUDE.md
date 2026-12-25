@@ -26,7 +26,7 @@ I'm an experienced developer (25+ years) who still wants to write code and keep 
 - Don't commit or push. I do that myself.
 - Don't install or upgrade dependencies without asking.
 - Don't clear or rewrite the browser's localStorage data for the game (saved characters and games) without asking.
-- Scratch files (throwaway scripts, checks, rendered images, saved responses) go in `.sandbox/` at the repo root, never in `/tmp` or elsewhere in the repo. `.sandbox/` is gitignored at any depth and ESLint skips it. Say when you add a file there. Don't delete anything in it; I clear it.
+- Scratch files (throwaway scripts, checks, rendered images, saved responses) go in `.sandbox/` at the repo root, never in `/tmp` or elsewhere in the repo. Inside `.sandbox/`, put each file in a folder named for the day it is created, `.sandbox/YYYY-MM-DD/` (`date +%F`), never loose at the top. `.sandbox/` is gitignored at any depth and ESLint skips it. Say when you add a file there. Don't delete anything in it; I clear it.
 
 ## Commands
 

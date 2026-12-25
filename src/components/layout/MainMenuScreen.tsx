@@ -75,6 +75,12 @@ export const MainMenuScreen = () => {
 				},
 				requiresParty: true,
 			},
+			{
+				id: 6,
+				label: 'Load Saved Game',
+				screen: 'LOAD_GAME',
+				requiresParty: false,
+			},
 		],
 		[addLog, hasPartyMembers, party],
 	)
@@ -111,7 +117,7 @@ export const MainMenuScreen = () => {
 				return true
 			}
 
-			// Direct Number Keys (1-5)
+			// Direct Number Keys (1-6)
 			const num = Number(key)
 			if (!isNaN(num) && num >= 1 && num <= menuOptions.length) {
 				event.preventDefault()
@@ -208,7 +214,7 @@ export const MainMenuScreen = () => {
 			<div className='pb-6 text-center text-xs text-slate-500'>
 				<p>Use [W/S] or [Arrow Keys] to navigate • [ENTER] to select</p>
 				<p className='mt-1 text-[11px] text-slate-600'>
-					Or press [1-5] for direct selection
+					Or press [1-6] for direct selection
 				</p>
 			</div>
 		</div>

@@ -1,4 +1,4 @@
-import { DEFAULT_STARTING_POSITION } from '@/constants'
+import { DEFAULT_STARTING_POSITION, GAME_VERSION } from '@/constants'
 import {
 	BaseGameEngine,
 	combatEngine,
@@ -21,11 +21,20 @@ import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
 import type {
 	CharacterSheetContext,
+	PlayerCharacter,
 	PoolItem,
 	Position,
-	SaveGameDocument,
+	SaveGame,
 } from '@/types'
-import type { Currency, Interaction, Qualifiers, TileDef } from '@shared/types'
+import type {
+	Currency,
+	Interaction,
+	Placement,
+	Qualifiers,
+	TileDef,
+	Zone,
+} from '@shared/types'
+import type { StoredDoc } from '@/services/ContentSource'
 import {
 	addCurrency,
 	addPlacement,
@@ -42,7 +51,11 @@ import {
 	findPortalAt,
 	fitsInInventory,
 	gatherCurrency,
-	generateSaveGameId,
+	buildSave,
+	applyZoneChanges,
+	upgradeSave,
+	withoutMissingAdded,
+	withoutMissingItems,
 	hasStatus,
 	heldCurrencies,
 	isOnRestableBed,
@@ -143,33 +156,186 @@ export class GameEngine extends BaseGameEngine {
 		store.setScreen('INTRO')
 	}
 
+	/** Starts from scratch: nothing from an earlier or loaded game ([Game 41]). */
 	public async startNewGame(): Promise<void> {
-		const createdCharacters =
-			useCharacterCreationStore.getState().createdCharacters
-		const activeIds = Array.from(useGameStore.getState().party.map((p) => p.id))
-		const newSave: SaveGameDocument = {
-			metadata: {
-				id: generateSaveGameId(),
-				name: 'New Game',
-				createdAt: Date.now(),
-				updatedAt: Date.now(),
-				playtimeSeconds: 0,
-			},
-			worldState: {
-				currentZoneId: 'starter_town',
-				playerPosition: { x: 3, y: 3 },
-				flags: {
-					is_new_game: true,
-					intro_complete: true,
-				},
-			},
-			activePartyMemberIds: activeIds,
-			characterPool: [...createdCharacters],
-		}
+		const { createdCharacters } = useCharacterCreationStore.getState()
+		// The party as created, not as an earlier game left it.
+		const party = useGameStore.getState().party.flatMap((member) => {
+			const original = createdCharacters.find((c) => c.id === member.id)
+			return original ? [structuredClone(original)] : []
+		})
 		useGameStore.getState().resetRuntime()
-		SaveGameService.saveGame(newSave)
-		useGameStore.getState().setSavedGame(newSave)
+		useGameStore.setState({ party, logs: [], latestLogCount: 0 })
 		await this.triggerCutScene('starter_town', 'intro')
+		useGameStore.setState({
+			playerPosition:
+				useGameStore.getState().currentZone?.startingPosition ??
+				DEFAULT_STARTING_POSITION,
+		})
+	}
+
+	/** Not during a fight, or with a menu or prompt open. */
+	private canSave(): boolean {
+		const s = useGameStore.getState()
+		return (
+			s.currentZone !== null &&
+			!s.isMapLoading &&
+			[
+				s.encounter,
+				s.givePool,
+				s.trade,
+				s.inn,
+				s.tavern,
+				s.openPrompt,
+				s.getPrompt,
+				s.talkPrompt,
+				s.lookPrompt,
+				s.searchPrompt,
+				s.objectUsePrompt,
+				s.movePrompt,
+				s.restPrompt,
+				s.savePrompt,
+			].every((open) => open === null)
+		)
+	}
+
+	/**
+	 * Writes the game under this title. A title already used asks first, unless
+	 * `overwrite`.
+	 */
+	public async saveGame(title: string, overwrite = false): Promise<void> {
+		const store = useGameStore.getState()
+		const { currentZone } = store
+		if (!title.trim() || !currentZone) return
+		try {
+			if (!overwrite && SaveGameService.exists(title)) {
+				store.setSavePrompt({ step: 'confirm', title: title.trim() })
+				return
+			}
+			store.setSavePrompt(null)
+			const save = await buildSave(
+				{ ...store, currentZone },
+				title,
+				Date.now(),
+				async (zoneId) =>
+					(await zoneLoaderService.loadById(zoneId)).placements ?? {},
+			)
+			SaveGameService.save(save)
+			useGameStore.setState({ saveTitle: save.title })
+			store.addLog(`> Game saved as "${save.title}".`)
+		} catch (e) {
+			console.error('Failed to save game:', e)
+			store.setSavePrompt(null)
+			store.addLog('> The game could not be saved!')
+		}
+	}
+
+	/**
+	 * Puts a saved game on top of today's content ([Game 41], tools
+	 * DATA-MODEL.md 25.2). Returns why it couldn't, else undefined. Nothing
+	 * changes unless all of it loads, and the save itself is never written.
+	 */
+	public async loadGame(saved: SaveGame): Promise<string | undefined> {
+		if (saved.version > GAME_VERSION) {
+			return 'That save was made by a newer version of the game.'
+		}
+		try {
+			const save = upgradeSave(saved)
+			// Today's content, not what was loaded earlier in this session.
+			zoneLoaderService.clearCache()
+			await useContentStore.getState().loadDefs()
+			const content = useContentStore.getState()
+
+			const zoneIds = new Set([save.currentZoneId, ...Object.keys(save.zones)])
+			const zones = new Map<string, StoredDoc<Zone>>()
+			await Promise.all(
+				[...zoneIds].map(async (zoneId) => {
+					try {
+						zones.set(zoneId, await zoneLoaderService.loadById(zoneId))
+					} catch (e) {
+						// A deleted zone is skipped; any other failure stops the load.
+						if (!(e instanceof Error && e.message.includes('HTTP 404'))) {
+							throw e
+						}
+					}
+				}),
+			)
+			const currentZone = zones.get(save.currentZoneId)
+			if (!currentZone) {
+				return 'The place this game was saved in no longer exists.'
+			}
+
+			const exists = (p: Placement) =>
+				p.defKind === 'monster'
+					? content.monsters.has(p.defId)
+					: lookupPlacementDef(content, p) !== undefined
+			const runtimes = Object.fromEntries(
+				[...zones].map(([zoneId, zone]) => {
+					const changes = save.zones[zoneId]
+					const authored = structuredClone(zone.placements ?? {})
+					return [
+						zoneId,
+						changes
+							? applyZoneChanges(authored, withoutMissingAdded(changes, exists))
+							: authored,
+					]
+				}),
+			)
+			const { [currentZone._id]: runtimePlacements, ...zoneRuntimes } = runtimes
+
+			const canStand = this.interactiveEngine.evaluateMove(
+				save.playerPosition,
+				0,
+				0,
+				currentZone,
+				runtimePlacements,
+				content,
+			).canMove
+			const carried = (c: PlayerCharacter) =>
+				withoutMissingItems(c, content.items)
+
+			useGameStore.getState().resetRuntime()
+			useGameStore.setState({
+				currentZone,
+				runtimePlacements,
+				zoneRuntimes,
+				playerPosition: canStand
+					? save.playerPosition
+					: (currentZone.startingPosition ?? DEFAULT_STARTING_POSITION),
+				entryStack: save.entryStack.filter((e) => zones.has(e.zoneId)),
+				zoneFlags: save.zoneFlags,
+				globalFlags: save.globalFlags,
+				interactionRuns: save.interactionRuns,
+				beatenEncounters: save.beatenEncounters,
+				merchantRuntimes: Object.fromEntries(
+					Object.entries(save.merchantRuntimes).map(([uid, runtime]) => [
+						uid,
+						{
+							...runtime,
+							stock: runtime.stock.filter((l) => content.items.has(l.itemId)),
+						},
+					]),
+				),
+				heardRumors: save.heardRumors,
+				partyLimit: save.partyLimit,
+				minutes: save.minutes,
+				party: save.party.map(carried),
+				innRosters: Object.fromEntries(
+					Object.entries(save.innRosters).map(([uid, roster]) => [
+						uid,
+						roster.map(carried),
+					]),
+				),
+				saveTitle: save.title,
+				logs: [`> Loaded "${save.title}".`],
+				latestLogCount: 1,
+			})
+			this.enterWorldMode()
+			return undefined
+		} catch (e) {
+			console.error('Failed to load game:', e)
+			return 'The game could not be loaded.'
+		}
 	}
 
 	public enterCharacterCreationMode(): void {
@@ -198,7 +364,7 @@ export class GameEngine extends BaseGameEngine {
 		combatEngine.cleanup()
 		this.unbindWorldInput?.()
 
-		this.unbindWorldInput = inputManager.registerHandler((key) => {
+		this.unbindWorldInput = inputManager.registerHandler((key, event) => {
 			if (useGameStore.getState().currentScreen !== 'WORLD_MAP') return false
 
 			switch (key) {
@@ -213,6 +379,14 @@ export class GameEngine extends BaseGameEngine {
 					return true
 				case 'ArrowRight':
 					this.movePlayer(1, 0)
+					return true
+				case 'q':
+				case 'Q':
+					// Save: asks for a title ([Game 41]).
+					if (!this.canSave()) return false
+					// Or the q is typed into the title field.
+					event.preventDefault()
+					useGameStore.getState().setSavePrompt({ step: 'title' })
 					return true
 				case 'e':
 				case 'E':
@@ -327,12 +501,12 @@ export class GameEngine extends BaseGameEngine {
 		const get = () => useGameStore.getState()
 		return {
 			log: (message) => get().addLog(message),
-			// A global flag is in the saved game's world state ([Interactions 30]).
+			// A global flag belongs to the whole game ([Interactions 30]).
 			// Otherwise it is in the placement's own entry in the current zone's
 			// flags ([Interactions 17]).
 			getFlag: (placement, flag, flagType) =>
 				flagType === 'GLOBAL'
-					? get().savedGame?.worldState.flags[flag]
+					? get().globalFlags[flag]
 					: get().zoneFlags[get().currentZone?._id ?? '']?.[
 							flagEntryKey(placement)
 						]?.[flag],

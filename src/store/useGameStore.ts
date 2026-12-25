@@ -25,7 +25,7 @@ import type {
 	Position,
 	QueuedAction,
 	FlagValue,
-	SaveGameDocument,
+	SavePrompt,
 } from '@/types'
 import type { CellKey, Placement, Zone } from '@shared/types'
 import type { StoredDoc } from '@/services/ContentSource'
@@ -79,7 +79,12 @@ interface GameState {
 	isMapLoading: boolean
 	playerPosition: Position
 	party: PlayerCharacter[]
-	savedGame: SaveGameDocument | null
+	/** Game-wide flags ([Interactions 30]). */
+	globalFlags: Record<string, FlagValue>
+	/** The save command is waiting for a title or a yes ([Game 41]). */
+	savePrompt: SavePrompt | null
+	/** The title last saved or loaded, offered by the next save. */
+	saveTitle: string | null
 	selectedCharId: string
 	selectedTargetIndex: number
 	subPhase: PlanningSubPhase
@@ -91,8 +96,7 @@ interface GameState {
 	entryStack: { zoneId: string; pos: Position }[]
 	/**
 	 * Zone flags ([Interactions 17], tools DATA-MODEL.md 4.9): by zone `_id`, then
-	 * each object's entry (its flag name, else its uid), then the flag. Runtime;
-	 * persisting them waits for saved games.
+	 * each object's entry (its flag name, else its uid), then the flag.
 	 */
 	zoneFlags: Record<string, Record<string, Record<string, FlagValue>>>
 	/** Times each interaction has run, keyed `uid:interactionId` (see `runKey`). */
@@ -117,7 +121,6 @@ interface GameState {
 		flag: string,
 		value?: FlagValue,
 	) => void
-	/** A game-wide flag, kept in the saved game's world state ([Interactions 30]). */
 	setGlobalFlag: (flag: string, value?: FlagValue) => void
 	recordRun: (key: string) => void
 	markBeaten: (uid: string) => void
@@ -150,7 +153,7 @@ interface GameState {
 		context?: CharacterSheetContext,
 	) => void
 	setParty: (party: PlayerCharacter[]) => void
-	setSavedGame: (game: SaveGameDocument) => void
+	setSavePrompt: (prompt: SavePrompt | null) => void
 	setSubPhase: (phase: PlanningSubPhase) => void
 	setPlayerPosition: (position: Position) => void
 	setScreen: (screen: GameScreen) => void
@@ -202,7 +205,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 	newCommand: true,
 	playerPosition: { x: 3, y: 3 },
 	party: [],
-	savedGame: null,
+	globalFlags: {},
+	savePrompt: null,
+	saveTitle: null,
 	selectedCharId: 'char-1',
 	subPhase: 'ACTION_SELECT',
 	selectedTargetIndex: 0,
@@ -233,21 +238,10 @@ export const useGameStore = create<GameState>((set, get) => ({
 			}
 		}),
 
-	// In memory only: writing the save to storage is the player's choice.
 	setGlobalFlag: (flag, value = true) =>
-		set((state) => {
-			if (!state.savedGame) return {}
-			const { worldState } = state.savedGame
-			return {
-				savedGame: {
-					...state.savedGame,
-					worldState: {
-						...worldState,
-						flags: { ...worldState.flags, [flag]: value },
-					},
-				},
-			}
-		}),
+		set((state) => ({
+			globalFlags: { ...state.globalFlags, [flag]: value },
+		})),
 
 	recordRun: (key) =>
 		set((state) => ({
@@ -329,7 +323,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setRestPrompt: (restPrompt) => set({ restPrompt }),
 	setParty: (party) => set({ party }),
 	setPlayerPosition: (position: Position) => set({ playerPosition: position }),
-	setSavedGame: (game) => set({ savedGame: game }),
+	setSavePrompt: (savePrompt) => set({ savePrompt }),
 	setScreen: (screen) => set({ currentScreen: screen }),
 	setSelectedTargetIndex: (index) => set({ selectedTargetIndex: index }),
 	setSubPhase: (phase) => set({ subPhase: phase }),
@@ -373,6 +367,9 @@ export const useGameStore = create<GameState>((set, get) => ({
 			objectUsePrompt: null,
 			movePrompt: null,
 			restPrompt: null,
+			savePrompt: null,
+			saveTitle: null,
+			globalFlags: {},
 			zoneFlags: {},
 			interactionRuns: {},
 			beatenEncounters: {},

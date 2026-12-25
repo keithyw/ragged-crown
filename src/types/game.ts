@@ -13,6 +13,7 @@ export type Direction = 'NORTH' | 'SOUTH' | 'EAST' | 'WEST'
 export type GameScreen =
 	| 'INTRO'
 	| 'MAIN_MENU'
+	| 'LOAD_GAME'
 	| 'CHARACTER_CREATION'
 	| 'CHARACTER_SHEET'
 	| 'PARTY_ROSTER'
@@ -62,6 +63,9 @@ export interface MerchantRuntime {
 export interface TradeSession {
 	uid: string
 }
+
+/** The save command's prompts ([Game 41]): a title, then, if it is taken, whether to overwrite. */
+export type SavePrompt = { step: 'title' } | { step: 'confirm'; title: string }
 
 /** The look command's one prompt: a direction ([Game 37]). */
 export type LookPrompt = { step: 'direction' }

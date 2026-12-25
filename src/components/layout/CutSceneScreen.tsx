@@ -7,10 +7,8 @@ import {
 	CutSceneQuiz,
 } from '@/components/cutscene'
 import { getGameEngine, inputManager } from '@/engine'
-import { SaveGameService } from '@/services/SaveGameService'
 import { useDialogStore } from '@/store/useDialogStore'
 import { useGameStore } from '@/store/useGameStore'
-import type { FlagValue } from '@/types'
 import { cn } from '@/utils'
 
 export const CutSceneScreen = () => {
@@ -19,14 +17,14 @@ export const CutSceneScreen = () => {
 	const setFrameIndex = useDialogStore((state) => state.setFrameIndex)
 	const resetDialog = useDialogStore((state) => state.reset)
 
-	const savedGame = useGameStore((state) => state.savedGame)
+	const setGlobalFlag = useGameStore((state) => state.setGlobalFlag)
 	const [quizInput, setQuizInput] = useState('')
 	const [errorMessage, setErrorMessage] = useState('')
 
 	const currentFrame = activeSequence?.frames[frameIndex]
 
 	const handleAdvance = useCallback(() => {
-		if (!activeSequence || !currentFrame || !savedGame) return
+		if (!activeSequence || !currentFrame) return
 
 		// 1. Handle Quiz Validation if frame requires it
 		if (currentFrame.quiz) {
@@ -47,29 +45,9 @@ export const CutSceneScreen = () => {
 		if (frameIndex < activeSequence.frames.length - 1) {
 			setFrameIndex(frameIndex + 1)
 		} else {
-			// Mutate active save state directly
-			const flagsToUpdate: Record<string, FlagValue> = {}
 			if (activeSequence.onCompleteFlag) {
-				flagsToUpdate[activeSequence.onCompleteFlag] = true
+				setGlobalFlag(activeSequence.onCompleteFlag)
 			}
-			const updatedSave = {
-				...savedGame,
-				worldState: {
-					...savedGame.worldState,
-					flags: {
-						...savedGame.worldState.flags,
-						...flagsToUpdate,
-					},
-				},
-				metadata: {
-					...savedGame.metadata,
-					updatedAt: Date.now(),
-				},
-			}
-
-			// Update Store & Local Storage
-			useGameStore.setState({ savedGame: updatedSave })
-			SaveGameService.saveGame(updatedSave)
 			resetDialog()
 			getGameEngine().enterWorldMode()
 		}
@@ -79,8 +57,8 @@ export const CutSceneScreen = () => {
 		frameIndex,
 		quizInput,
 		resetDialog,
-		savedGame,
 		setFrameIndex,
+		setGlobalFlag,
 	])
 
 	useEffect(() => {

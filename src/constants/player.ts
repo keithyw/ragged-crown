@@ -1,6 +1,6 @@
 import type { Attributes } from '@/types'
 
-export const SAVED_GAMES_KEY = 'crpg_saved_games_v1'
+export const SAVED_GAMES_KEY = 'crpg_saved_games_v2'
 export const STORAGE_KEY = 'crpg_created_characters_v1'
 
 export const MAX_PARTY_SIZE = 4

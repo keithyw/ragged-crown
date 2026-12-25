@@ -9,6 +9,7 @@ import { GetPrompt } from '@/components/commands/GetPrompt'
 import { LookPrompt } from '@/components/commands/LookPrompt'
 import { MovePrompt } from '@/components/commands/MovePrompt'
 import { RestPrompt } from '@/components/commands/RestPrompt'
+import { SavePrompt } from '@/components/commands/SavePrompt'
 import { SearchPrompt } from '@/components/commands/SearchPrompt'
 import { ObjectUsePrompt } from '@/components/commands/ObjectUsePrompt'
 import { TalkPrompt } from '@/components/commands/TalkPrompt'
@@ -20,6 +21,7 @@ import {
 	CharacterSheetScreen,
 	CutSceneScreen,
 	GameLayout,
+	LoadGameScreen,
 	MainMenuScreen,
 	PartyRosterScreen,
 	SplashScreen,
@@ -49,6 +51,7 @@ export default function App() {
 	const isMoving = useGameStore((state) => state.movePrompt !== null)
 	const isLooking = useGameStore((state) => state.lookPrompt !== null)
 	const isSearching = useGameStore((state) => state.searchPrompt !== null)
+	const isSaving = useGameStore((state) => state.savePrompt !== null)
 	const isResting = useGameStore((state) => state.restPrompt !== null)
 	const isUsing = useGameStore((state) => state.objectUsePrompt !== null)
 
@@ -56,6 +59,7 @@ export default function App() {
 		<>
 			{screen === 'INTRO' && <SplashScreen />}
 			{screen === 'MAIN_MENU' && <MainMenuScreen />}
+			{screen === 'LOAD_GAME' && <LoadGameScreen />}
 			{screen === 'CHARACTER_CREATION' && <CharacterCreationScreen />}
 			{screen === 'CHARACTER_SHEET' && <CharacterSheetScreen />}
 			{screen === 'PARTY_ROSTER' && <PartyRosterScreen />}
@@ -85,6 +89,7 @@ export default function App() {
 			{screen === 'WORLD_MAP' && isSearching && <SearchPrompt />}
 			{screen === 'WORLD_MAP' && isResting && <RestPrompt />}
 			{screen === 'WORLD_MAP' && isUsing && <ObjectUsePrompt />}
+			{screen === 'WORLD_MAP' && isSaving && <SavePrompt />}
 		</>
 	)
 }
