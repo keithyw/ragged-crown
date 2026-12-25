@@ -1,5 +1,4 @@
 import { create } from 'zustand'
-import { STARTING_PARTY_LIMIT } from '@/constants/rooms'
 import { yearsBetween } from '@/utils/time'
 import { burnLights } from '@/utils/lights'
 import { useContentStore } from '@/store/useContentStore'
@@ -56,8 +55,6 @@ interface GameState {
 	tavern: TradeSession | null
 	/** Rumors heard, by the barkeep placement's `uid`: the rumors' `uid`s. Runtime only. */
 	heardRumors: Record<string, string[]>
-	/** The most characters the party may hold: its party points, a future global flag. */
-	partyLimit: number
 	/** What each placed merchant holds, by placement `uid`. Runtime only. */
 	merchantRuntimes: Record<string, MerchantRuntime>
 	/** The open command is waiting for a direction or a character. */
@@ -191,7 +188,6 @@ export const useGameStore = create<GameState>((set, get) => ({
 	innRosters: {},
 	tavern: null,
 	heardRumors: {},
-	partyLimit: STARTING_PARTY_LIMIT,
 	merchantRuntimes: {},
 	talkPrompt: null,
 	lookPrompt: null,
@@ -368,7 +364,6 @@ export const useGameStore = create<GameState>((set, get) => ({
 			innRosters: {},
 			tavern: null,
 			heardRumors: {},
-			partyLimit: STARTING_PARTY_LIMIT,
 			merchantRuntimes: {},
 			openPrompt: null,
 			getPrompt: null,

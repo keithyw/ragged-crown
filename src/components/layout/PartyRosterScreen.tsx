@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { MAX_PARTY_SIZE } from '@/constants'
 import { inputManager, tradeEngine } from '@/engine'
 import { RosterListPanel } from '@/components/partyRoster/RosterListPanel'
 import { getGameEngine } from '@/engine'
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
 import { useGameStore } from '@/store/useGameStore'
 import type { PlayerCharacter } from '@/types'
+import { partyLimit } from '@/utils/character'
 
 type ActivePanel = 'custom' | 'npc'
 
@@ -22,7 +22,7 @@ export const PartyRosterScreen = () => {
 	// the created characters who never joined this game.
 	const inn = useGameStore((state) => state.inn)
 	const innName = useGameStore((state) => state.currentZone?.name)
-	const partyLimit = useGameStore((state) => state.partyLimit)
+	const limit = useGameStore((state) => partyLimit(state.globalFlags))
 	const party = useGameStore((state) => state.party)
 	const rosters = useGameStore((state) => state.innRosters)
 	const waiting = inn ? (rosters[inn.uid] ?? []) : []
@@ -61,7 +61,7 @@ export const PartyRosterScreen = () => {
 			setNotice('problem' in result ? result.problem : '')
 		} else if (isActive) {
 			getGameEngine().removeCharacterFromParty(characterId)
-		} else if (party.length < MAX_PARTY_SIZE) {
+		} else if (party.length < limit) {
 			getGameEngine().addCharacterToParty(characterId)
 		}
 	}
@@ -138,7 +138,7 @@ export const PartyRosterScreen = () => {
 				</h1>
 				<p className='mt-0.5 text-xs text-slate-500 uppercase'>
 					{inn
-						? `${innName} • Party ${party.length}/${partyLimit}`
+						? `${innName} • Party ${party.length}/${limit}`
 						: 'Guild Hall & Bench Roster'}
 				</p>
 			</div>

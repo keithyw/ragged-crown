@@ -1,5 +1,6 @@
-import type { CharacterClass, Race } from '@shared/types'
+import type { CharacterClass, FlagValue, Race } from '@shared/types'
 import type { PlayerCharacter } from '@/types'
+import { STARTING_PARTY_LIMIT } from '@/constants/rooms'
 
 export const generateCharacterId = () => {
 	return `char-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`
@@ -19,6 +20,15 @@ export const raceRef = (races: Map<string, Race>, race: string): string =>
 	races.has(race)
 		? race
 		: ([...races].find(([, r]) => r.id === race.toUpperCase())?.[0] ?? race)
+
+/**
+ * The most the party can hold ([NPCs 8]): the global flag `partyPoints`, which
+ * a quest sets, or the starting limit while it isn't a number.
+ */
+export const partyLimit = ({
+	partyPoints,
+}: Record<string, FlagValue>): number =>
+	typeof partyPoints === 'number' ? partyPoints : STARTING_PARTY_LIMIT
 
 /** `3`, or `3/2` with two classes. No class is level 0. */
 export const levelText = ({ classes }: Partial<PlayerCharacter>): string =>

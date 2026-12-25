@@ -519,9 +519,9 @@ export const CharacterSheetScreen = () => {
 					}
 					return true
 				}
-				// 1-4: the party member in that position. Alternative for larger
+				// 1-9: the party member in that position. Alternative for larger
 				// parties is a separate card ([Game 15]).
-				if (/^[1-4]$/.test(key)) {
+				if (/^[1-9]$/.test(key)) {
 					const member = [...useGameStore.getState().party].sort(
 						(a, b) => a.order - b.order,
 					)[Number(key) - 1]
@@ -625,7 +625,7 @@ export const CharacterSheetScreen = () => {
 		give?.step === 'recipient' ||
 		using?.step === 'target'
 			? [
-					['1-9', 'Choose character'],
+					[`1-${party.length}`, 'Choose character'],
 					['ESC', 'Cancel'],
 				]
 			: trade?.step === 'item' || drop?.step === 'item' || using
@@ -642,7 +642,7 @@ export const CharacterSheetScreen = () => {
 						]
 					: context === 'WORLD'
 						? [
-								['1-4', 'Character'],
+								[`1-${party.length}`, 'Character'],
 								['T', 'Trade'],
 								['D', 'Drop'],
 								['U', 'Use'],

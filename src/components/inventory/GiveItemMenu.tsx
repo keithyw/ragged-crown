@@ -112,7 +112,7 @@ export const GiveItemMenu = () => {
 				</p>
 				<p className='text-xs text-slate-600'>
 					{choosing
-						? '[1-9] Choose • [ESC] Skip'
+						? `[1-${partySize}] Choose • [ESC] Skip`
 						: '[↑/↓] Select • [ENTER] Give • [T] Take all • [ESC] Leave'}
 				</p>
 			</div>

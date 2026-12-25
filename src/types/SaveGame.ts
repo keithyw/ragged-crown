@@ -21,7 +21,6 @@ export interface SaveGame {
 	beatenEncounters: Record<string, true>
 	merchantRuntimes: Record<string, MerchantRuntime>
 	heardRumors: Record<string, string[]>
-	partyLimit: number
 	minutes: number
 	party: PlayerCharacter[]
 	innRosters: Record<string, PlayerCharacter[]>

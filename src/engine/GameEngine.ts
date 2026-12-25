@@ -344,7 +344,6 @@ export class GameEngine extends BaseGameEngine {
 					]),
 				),
 				heardRumors: save.heardRumors,
-				partyLimit: save.partyLimit,
 				minutes: save.minutes,
 				party: save.party.map(carried),
 				innRosters: Object.fromEntries(

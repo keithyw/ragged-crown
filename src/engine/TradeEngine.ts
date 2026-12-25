@@ -10,6 +10,7 @@ import { zoneLoaderService } from '@/services'
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
+import { partyLimit } from '@/utils/character'
 import {
 	addCurrency,
 	addToInventory,
@@ -383,7 +384,7 @@ class TradeEngine {
 				structuredClone(this.newcomers().find((c) => c.id === characterId)))
 			: undefined
 		if (!uid || !member) return { problem: 'They are not waiting here.' }
-		if (game.party.length >= game.partyLimit) {
+		if (game.party.length >= partyLimit(game.globalFlags)) {
 			return { problem: 'The party is full.' }
 		}
 		game.setInnRoster(

@@ -165,8 +165,8 @@ export const InnMenu = () => {
 			<p className='mt-2 h-4 text-xs font-bold text-rose-400'>{message}</p>
 			<p className='text-xs text-yellow-400'>
 				{mode === 'main'
-					? '[R]ent a room • [M]anage party • [P]ool coins • [1-9] Character • [ESC] Leave'
-					: '[↑/↓] Select • [ENTER] Rent • [P]ool coins • [1-9] Character • [ESC] Back'}
+					? `[R]ent a room • [M]anage party • [P]ool coins • [1-${members.length}] Character • [ESC] Leave`
+					: `[↑/↓] Select • [ENTER] Rent • [P]ool coins • [1-${members.length}] Character • [ESC] Back`}
 			</p>
 
 			{confirming && rooms[at] && (

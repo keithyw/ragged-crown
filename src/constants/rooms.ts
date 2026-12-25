@@ -13,8 +13,8 @@ export const ROOMS: Record<
 }
 
 /**
- * How many characters the party may hold: its party points, which will become
- * a global flag raised by quests (tools DATA-MODEL.md 24.3). 4 for now.
+ * How many characters the party may hold until a quest sets the `partyPoints`
+ * global flag (tools DATA-MODEL.md 24.3).
  */
 export const STARTING_PARTY_LIMIT = 4
 

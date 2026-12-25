@@ -224,10 +224,10 @@ export const TavernMenu = () => {
 			<p className='mt-2 h-4 text-xs font-bold text-rose-400'>{message}</p>
 			<p className='text-xs text-yellow-400'>
 				{mode === 'main'
-					? '[D]rinks • [M]eals • [R]umormill • [P]ool coins • [1-9] Character • [ESC] Leave'
+					? `[D]rinks • [M]eals • [R]umormill • [P]ool coins • [1-${members.length}] Character • [ESC] Leave`
 					: mode === 'rumors'
-						? '[↑/↓] Select • [ENTER] Hear it • [P]ool coins • [1-9] Character • [ESC] Back'
-						: '[↑/↓] Select • [ENTER] Buy • [P]ool coins • [1-9] Character • [ESC] Back'}
+						? `[↑/↓] Select • [ENTER] Hear it • [P]ool coins • [1-${members.length}] Character • [ESC] Back`
+						: `[↑/↓] Select • [ENTER] Buy • [P]ool coins • [1-${members.length}] Character • [ESC] Back`}
 			</p>
 		</div>
 	)
