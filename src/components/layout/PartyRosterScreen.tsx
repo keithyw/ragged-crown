@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { MAX_PARTY_SIZE } from '@/constants'
-import { inputManager } from '@/engine'
+import { inputManager, tradeEngine } from '@/engine'
 import { RosterListPanel } from '@/components/partyRoster/RosterListPanel'
 import { getGameEngine } from '@/engine'
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
@@ -18,33 +18,55 @@ export const PartyRosterScreen = () => {
 	// Mock empty NPC array for now (ready for future hook-in)
 	const recruitableNPCs = useMemo<PlayerCharacter[]>(() => [], [])
 
-	// Active Party State (Set of character IDs currently in group)
-	const [activePartyIds, setActivePartyIds] = useState<Set<string>>(new Set())
+	// At an inn ([Merchants 10]) the roster is the party, those waiting here and
+	// the created characters who never joined this game.
+	const inn = useGameStore((state) => state.inn)
+	const innName = useGameStore((state) => state.currentZone?.name)
+	const partyLimit = useGameStore((state) => state.partyLimit)
+	const party = useGameStore((state) => state.party)
+	const rosters = useGameStore((state) => state.innRosters)
+	const waiting = inn ? (rosters[inn.uid] ?? []) : []
+	const atInn = inn
+		? [
+				...[...party].sort((a, b) => a.order - b.order),
+				...waiting,
+				...tradeEngine.newcomers(),
+			]
+		: []
+	// The order on arrival, so a row doesn't move when it is toggled.
+	const [innOrder] = useState(() => atInn.map((c) => c.id))
+	const members = inn
+		? innOrder.flatMap((id) => atInn.find((c) => c.id === id) ?? [])
+		: customCharacters
+
+	// Who is in the party
+	const activePartyIds = new Set(party.map((c) => c.id))
+	const [notice, setNotice] = useState('')
 
 	// Focus & Selection Navigation
 	const [activePanel, setActivePanel] = useState<ActivePanel>('custom')
 	const [customIndex, setCustomIndex] = useState(0)
 	const [npcIndex, setNpcIndex] = useState(0)
 
-	const currentList =
-		activePanel === 'custom' ? customCharacters : recruitableNPCs
+	const currentList = activePanel === 'custom' ? members : recruitableNPCs
 	const currentIndex = activePanel === 'custom' ? customIndex : npcIndex
 	const setIndex = activePanel === 'custom' ? setCustomIndex : setNpcIndex
 
 	const togglePartyMember = (characterId: string) => {
-		setActivePartyIds((prev) => {
-			const next = new Set(prev)
-			if (next.has(characterId)) {
-				next.delete(characterId)
-				getGameEngine().removeCharacterFromParty(characterId)
-			} else {
-				if (next.size >= MAX_PARTY_SIZE) return prev
-				next.add(characterId)
-				getGameEngine().addCharacterToParty(characterId)
-			}
-			return next
-		})
+		const isActive = activePartyIds.has(characterId)
+		if (inn) {
+			const result = isActive
+				? tradeEngine.leaveParty(characterId)
+				: tradeEngine.joinParty(characterId)
+			setNotice('problem' in result ? result.problem : '')
+		} else if (isActive) {
+			getGameEngine().removeCharacterFromParty(characterId)
+		} else if (party.length < MAX_PARTY_SIZE) {
+			getGameEngine().addCharacterToParty(characterId)
+		}
 	}
+
+	const leave = () => setScreen(inn ? 'INN_PARTY' : 'MAIN_MENU')
 
 	useEffect(() => {
 		const unbind = inputManager.registerHandler((key) => {
@@ -86,14 +108,17 @@ export const PartyRosterScreen = () => {
 			if (k === 'v' || key === 'Enter') {
 				const currentChar = currentList[currentIndex]
 				if (currentChar) {
-					getGameEngine().enterCharacterSheetMode(currentChar.id, 'GUILD')
+					getGameEngine().enterCharacterSheetMode(
+						currentChar.id,
+						inn ? 'INN' : 'GUILD',
+					)
 				}
 				return true
 			}
 
-			// Exit to Main Menu
+			// Back to the menu it was opened from
 			if (key === 'Escape') {
-				setScreen('MAIN_MENU')
+				leave()
 				return true
 			}
 
@@ -101,17 +126,8 @@ export const PartyRosterScreen = () => {
 		})
 
 		return () => unbind()
-	}, [
-		activePanel,
-		currentIndex,
-		currentList,
-		customIndex,
-		npcIndex,
-		customCharacters,
-		recruitableNPCs,
-		setIndex,
-		setScreen,
-	])
+		// Registered again on every render, so it always sees the current party.
+	})
 
 	return (
 		<div className='flex min-h-screen flex-col items-center justify-between border-4 border-slate-800 bg-slate-950 p-6 font-mono text-slate-100'>
@@ -121,7 +137,9 @@ export const PartyRosterScreen = () => {
 					PARTY ROSTER MANAGEMENT
 				</h1>
 				<p className='mt-0.5 text-xs text-slate-500 uppercase'>
-					Guild Hall & Bench Roster
+					{inn
+						? `${innName} • Party ${party.length}/${partyLimit}`
+						: 'Guild Hall & Bench Roster'}
 				</p>
 			</div>
 
@@ -129,8 +147,8 @@ export const PartyRosterScreen = () => {
 			<div className='flex w-full max-w-5xl flex-1 space-x-6 py-2'>
 				{/* Custom PCs Panel */}
 				<RosterListPanel
-					title='Custom Guild Members'
-					characters={customCharacters}
+					title={inn ? 'Party & Companions' : 'Custom Guild Members'}
+					characters={members}
 					activePartyIds={activePartyIds}
 					selectedIndex={customIndex}
 					isFocused={activePanel === 'custom'}
@@ -154,6 +172,8 @@ export const PartyRosterScreen = () => {
 				/>
 			</div>
 
+			<p className='mb-1 h-4 text-xs font-bold text-rose-400'>{notice}</p>
+
 			{/* Navigation Footer */}
 			<div className='w-full max-w-5xl rounded border border-slate-800 bg-slate-900/60 p-3 text-center text-xs text-slate-400'>
 				<div className='flex justify-around text-[11px] text-slate-400'>
@@ -161,7 +181,7 @@ export const PartyRosterScreen = () => {
 					<span>[▲ / ▼] Navigate List</span>
 					<span>[SPACE] Toggle Party</span>
 					<span>[V / ENTER] View Sheet</span>
-					<span>[ESC] Main Menu</span>
+					<span>[ESC] {inn ? 'Back' : 'Main Menu'}</span>
 				</div>
 			</div>
 		</div>

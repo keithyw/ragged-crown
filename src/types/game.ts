@@ -6,7 +6,7 @@ export interface GameTime {
 	day: number
 }
 
-export type CharacterSheetContext = 'GUILD' | 'WORLD' | 'COMBAT'
+export type CharacterSheetContext = 'GUILD' | 'INN' | 'WORLD' | 'COMBAT'
 
 export type Direction = 'NORTH' | 'SOUTH' | 'EAST' | 'WEST'
 
@@ -17,6 +17,7 @@ export type GameScreen =
 	| 'CHARACTER_CREATION'
 	| 'CHARACTER_SHEET'
 	| 'PARTY_ROSTER'
+	| 'INN_PARTY'
 	| 'SETTINGS'
 	| 'WORLD_MAP'
 	| 'COMBAT'

@@ -7,6 +7,7 @@ import type {
 } from '@shared/types'
 import { CURRENCY_VALUES, DRINKS, MEALS, ROOMS } from '@/constants'
 import { zoneLoaderService } from '@/services'
+import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
 import {
@@ -359,12 +360,27 @@ class TradeEngine {
 		return { ok: true }
 	}
 
-	/** Someone waiting at this inn joins the party, if there is room. */
+	/** Created characters who never joined this game: not in the party or at any inn. */
+	public newcomers(): PlayerCharacter[] {
+		const { party, innRosters } = useGameStore.getState()
+		const joined = new Set(
+			[...party, ...Object.values(innRosters).flat()].map((c) => c.id),
+		)
+		return useCharacterCreationStore
+			.getState()
+			.createdCharacters.filter((c) => !joined.has(c.id))
+	}
+
+	/**
+	 * Someone waiting at this inn, or a newcomer, joins the party if there is
+	 * room. A newcomer joins as a copy: play never changes the created one.
+	 */
 	public joinParty(characterId: string): TradeResult {
 		const game = useGameStore.getState()
 		const uid = game.inn?.uid
 		const member = uid
-			? this.waiting(uid).find((c) => c.id === characterId)
+			? (this.waiting(uid).find((c) => c.id === characterId) ??
+				structuredClone(this.newcomers().find((c) => c.id === characterId)))
 			: undefined
 		if (!uid || !member) return { problem: 'They are not waiting here.' }
 		if (game.party.length >= game.partyLimit) {

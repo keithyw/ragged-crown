@@ -59,6 +59,7 @@ INTRO ──► MAIN_MENU ──┬─► CHARACTER_CREATION ──► (save) �
                                                          (combat, same screen)
 ```
 
+- **`INN_PARTY`** is an inn's Party Management Menu (section 5, the innkeeper), opened from `WORLD_MAP`; `PARTY_ROSTER`, `CHARACTER_SHEET` and `LOAD_GAME` are reached from it too.
 - **`WORLD_MAP`** renders `GameLayout` with the overhead map, the encounter viewport, the event log and the party panel. **Combat does not change the screen:** it runs inside the encounter viewport on `WORLD_MAP`. `COMBAT`, `COMBAT_PLANNING` and `SETTINGS` exist in the type but nothing sets them.
 - **Start New Game** (`GameEngine.startNewGame`): builds a `SaveGameDocument` (party ids, the character pool, `currentZoneId: 'starter_town'`, flags `is_new_game` and `intro_complete`), saves it, then `triggerCutScene('starter_town', 'intro')`.
 - **Cut scenes** (`triggerCutScene`, `CutSceneScreen`): `loadRegion` loads the zone and `public/data/dialogs/<region>.json` into `useDialogStore`; the sequence's frames are stepped with Enter/Space. A frame can carry a typed `quiz`. At the end, the sequence's `onCompleteFlag` is written into the save's `worldState.flags` (store and localStorage), then `enterWorldMode()`.
@@ -133,7 +134,9 @@ Talking (`T`) toward a **merchant** placement (`defKind: 'merchant'`) opens the 
 **The innkeeper** ([Merchants 7]) opens `components/inventory/InnMenu.tsx` instead (`useGameStore.inn`), through the same `TradeEngine`. `1`-`9` picks who pays and `P` pools coins, as in a trade.
 
 - **(R)ent a room.** The placement's `rooms` are listed with the room's base price (`constants/rooms.ts`, a copy of the tools' `ROOMS`) and the placement's `priceAdjustment`, one currency each. After a confirmation the active character pays for the whole party (`pay`), the innkeeper's gold (capped by `maxCurrency`) goes up, 8 hours pass and everyone is healed (`restedParty`), as in a bed: never interrupted, no food, allowed in a zone that disallows rest.
-- **(M)anage party.** Each inn keeps its own roster (`useGameStore.innRosters`, by placement `uid`, runtime only). Enter on a party member leaves them at this inn (the party keeps at least one); Enter on someone waiting here adds them back while the party is under `partyLimit` (4 for now, a stand-in for the future "party points" global flag). Orders are renumbered 1, 2, 3... after each change.
+- **(M)anage party** opens the inn's Party Management Menu ([Merchants 10]), the `INN_PARTY` screen (`InnPartyScreen`). It shares its layout with the main menu (`MenuScreen`), is titled with the zone's name, and offers: Create Character (blanked unless the placement has `canCreateCharacters`; creating there isn't built), Party Roster & Formation, View Active Party, Settings (a stub), Save Game, Saved Games, Save and Quit, Quit. `ESC` goes back to the innkeeper. `useGameStore.inn` stays set on the screens opened from it, which is how they know to come back.
+  - The roster is `PartyRosterScreen`, listing the party, those waiting at this inn (`innRosters`, by placement `uid`) and the created characters who never joined this game (`TradeEngine.newcomers`: not in the party or at any inn), who join as a copy. Space moves a member either way: the party keeps at least one and at most `partyLimit` (4 for now, a stand-in for the future "party points" global flag). The character sheet opened from there is read only (context `INN`).
+  - Saved Games is `LoadGameScreen`, which also deletes a save (`X` / `Delete`, [Game 44]), from the main menu too. Loading from an inn asks first.
 - **Not built:** recruiting NPCs at the inn ([NPCs 4]); the roster screen at the guild still caps the party at 4 on its own.
 
 **The barkeep** ([Merchants 8]) opens `components/inventory/TavernMenu.tsx` (`useGameStore.tavern`), through the same `TradeEngine`; `1`-`9` and `P` work as in a trade. It buys nothing.
@@ -241,7 +244,7 @@ Found while writing this doc, by reading the code. **Not fixed.** Items marked _
 **Lifecycle, screens, data**
 
 15. **React StrictMode double effect.** In dev, `App`'s effect runs initialize → shutdown → initialize. `isInitialized` is only set after the async `loadAssets` finishes, so the second call isn't stopped by it, and `shutdown` detaches the input listener and stops the loop during the first. Whether this ends with zero, one or two key listeners and loops needs checking in the browser. _(unverified)_
-16. Main menu options 1 and 2 have a `screen`, so `handleExecuteOption` calls `setScreen` and never runs their `action` (`enterCharacterCreationMode` / `enterPartyRosterMode`). Harmless today (those only unbind world input), but the action is dead.
+16. _Resolved ([Merchants 10]): the main menu's options are all actions now (`MenuScreen`)._
 17. The party cap of 4 is a literal in `PartyRosterScreen`; `addCharacterToParty` doesn't check it ([Game: Debt 1]).
 18. _Resolved._ The Tailwind safelist for glyph colours from data is in `src/index.css`, copied from the tools' `globals.css`.
 19. Probably dead: `PartyService`, `constants/styles2.ts`. _(`utils/movement.ts`, `constants/tiles.ts` and the `spriteCoords` path in `MapSquare` were removed in [Game 1].)_

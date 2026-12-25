@@ -18,4 +18,10 @@ export const SaveGameService = {
 		const others = this.getAll().filter((g) => !sameTitle(g.title, game.title))
 		localStorage.setItem(SAVED_GAMES_KEY, JSON.stringify([...others, game]))
 	},
+
+	/** Removes the save with this title. Throws if it can't. */
+	delete(title: string): void {
+		const others = this.getAll().filter((g) => !sameTitle(g.title, title))
+		localStorage.setItem(SAVED_GAMES_KEY, JSON.stringify(others))
+	},
 }

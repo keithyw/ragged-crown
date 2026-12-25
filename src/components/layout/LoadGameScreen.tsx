@@ -16,11 +16,18 @@ const readSaves = (): { saves: SaveGame[]; error?: string } => {
 	}
 }
 
-// The saved games to pick from ([Game 41]). Escape goes back to the menu.
+type Asking = { action: 'load' | 'delete'; save: SaveGame }
+
+// The saved games: load one ([Game 41]) or delete it ([Game 44]). Opened from
+// the main menu or an inn's ([Merchants 10]); Escape goes back there.
 export const LoadGameScreen = () => {
 	const setScreen = useGameStore((state) => state.setScreen)
-	const [{ saves, error }] = useState(readSaves)
-	const [selected, setSelected] = useState(0)
+	// At an inn a game is being played, so loading another asks first.
+	const isAtInn = useGameStore((state) => state.inn !== null)
+	const [{ saves, error }, setSaved] = useState(readSaves)
+	const [cursor, setSelected] = useState(0)
+	const selected = Math.min(cursor, Math.max(0, saves.length - 1))
+	const [asking, setAsking] = useState<Asking | null>(null)
 	const [notice, setNotice] = useState(error)
 	const [isLoading, setIsLoading] = useState(false)
 
@@ -39,34 +46,73 @@ export const LoadGameScreen = () => {
 		[isLoading],
 	)
 
+	const choose = useCallback(
+		(save: SaveGame) => {
+			if (isAtInn) setAsking({ action: 'load', save })
+			else void load(save)
+		},
+		[isAtInn, load],
+	)
+
+	const answer = useCallback(
+		(yes: boolean) => {
+			if (!asking) return
+			setAsking(null)
+			if (!yes) return
+			if (asking.action === 'load') {
+				void load(asking.save)
+				return
+			}
+			try {
+				SaveGameService.delete(asking.save.title)
+				setSaved(readSaves())
+				setNotice(`Deleted "${asking.save.title}".`)
+			} catch (e) {
+				console.error('Failed to delete saved game:', e)
+				setNotice('The saved game could not be deleted.')
+			}
+		},
+		[asking, load],
+	)
+
 	useEffect(() => {
 		const unbind = inputManager.registerHandler((key, event) => {
 			const k = key.toLowerCase()
 			if (isLoading) return true
+			if (asking) {
+				event.preventDefault()
+				if (k === 'y') answer(true)
+				else if (k === 'n' || key === 'Escape') answer(false)
+				return true
+			}
 			if (key === 'Escape') {
-				setScreen('MAIN_MENU')
+				setScreen(isAtInn ? 'INN_PARTY' : 'MAIN_MENU')
 			} else if (saves.length === 0) {
 				return false
 			} else if (key === 'ArrowUp' || k === 'w') {
-				setSelected((i) => (i - 1 + saves.length) % saves.length)
+				setSelected((selected - 1 + saves.length) % saves.length)
 			} else if (key === 'ArrowDown' || k === 's') {
-				setSelected((i) => (i + 1) % saves.length)
+				setSelected((selected + 1) % saves.length)
 			} else if (key === 'Enter' || key === ' ') {
 				// Or a focused button is clicked as well.
 				event.preventDefault()
-				void load(saves[selected])
+				choose(saves[selected])
+			} else if (k === 'x' || key === 'Delete' || key === 'Backspace') {
+				event.preventDefault()
+				setNotice(undefined)
+				setAsking({ action: 'delete', save: saves[selected] })
 			} else {
 				return false
 			}
 			return true
 		})
 		return () => unbind()
-	}, [saves, selected, isLoading, load, setScreen])
+	}, [saves, selected, asking, isLoading, isAtInn, choose, answer, setScreen])
 
 	return (
 		<div className='flex min-h-screen flex-col items-center justify-between border-4 border-slate-800 bg-slate-950 p-8 font-mono text-slate-100'>
 			<h1 className='pt-8 text-2xl font-extrabold tracking-wider text-amber-500'>
-				Load Saved Game
+				{isAtInn ? 'Saved Games' : 'Load Saved Game'}
 			</h1>
 
 			<div className='w-full max-w-md space-y-3'>
@@ -80,7 +126,7 @@ export const LoadGameScreen = () => {
 								}}
 								onClick={() => {
 									setSelected(i)
-									void load(save)
+									choose(save)
 								}}
 								className={cn(
 									'flex w-full justify-between gap-4 rounded border p-3 text-left',
@@ -113,8 +159,22 @@ export const LoadGameScreen = () => {
 			</div>
 
 			<p className='pb-6 text-center text-xs text-slate-500'>
-				[W/S] or [Arrows] to choose • [ENTER] Load • [ESC] Back
+				[W/S] or [Arrows] to choose • [ENTER] Load • [X / DEL] Delete • [ESC]
+				Back
 			</p>
+
+			{asking && (
+				<div className='fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-6'>
+					<div className='w-full max-w-xs space-y-3 rounded border border-amber-500 bg-slate-900 p-5 text-sm shadow-2xl'>
+						<p className='text-slate-300'>
+							{asking.action === 'delete'
+								? `Delete "${asking.save.title}"? This cannot be undone.`
+								: `Load "${asking.save.title}"? Anything since your last save is lost.`}
+						</p>
+						<p className='text-xs text-yellow-400'>[Y] Yes • [N] No</p>
+					</div>
+				</div>
+			)}
 		</div>
 	)
 }

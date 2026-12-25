@@ -7,11 +7,11 @@ import { useGameStore } from '@/store/useGameStore'
 import { cn, currencyText, unitPrice, type Price } from '@/utils'
 
 // The innkeeper's menu ([Merchants 7]): opened by talking to an innkeeper. (R)ent
-// a room to rest the party for the night, or (M)anage the party: a member can
-// stay at this inn, and anyone waiting here can rejoin while the party has
-// room. 1-9 picks the character who pays, (P) pools everyone's coins onto them.
+// a room to rest the party for the night, or (M)anage the party, which opens
+// the inn's Party Management Menu ([Merchants 10]). 1-9 picks the character who
+// pays, (P) pools everyone's coins onto them.
 
-type Mode = 'main' | 'rent' | 'party'
+type Mode = 'main' | 'rent'
 
 const priceText = (p: Price | undefined) =>
 	p ? `${p.amount} ${p.currency}` : '—'
@@ -19,8 +19,7 @@ const priceText = (p: Price | undefined) =>
 export const InnMenu = () => {
 	const inn = useGameStore((state) => state.inn)
 	const party = useGameStore((state) => state.party)
-	const partyLimit = useGameStore((state) => state.partyLimit)
-	const rosters = useGameStore((state) => state.innRosters)
+	const setScreen = useGameStore((state) => state.setScreen)
 	const placement = useGameStore((state) => {
 		if (!state.inn) return undefined
 		for (const stack of Object.values(state.runtimePlacements)) {
@@ -41,10 +40,6 @@ export const InnMenu = () => {
 		() => [...party].sort((a, b) => a.order - b.order),
 		[party],
 	)
-	const waiting = useMemo(
-		() => (inn ? (rosters[inn.uid] ?? []) : []),
-		[inn, rosters],
-	)
 	const character = members[Math.min(charIndex, members.length - 1)]
 	const innkeeper = placement
 		? (entities.get(placement.defId) as MerchantDef | undefined)
@@ -56,16 +51,7 @@ export const InnMenu = () => {
 		label: ROOMS[room].label,
 		price: unitPrice({ value: ROOMS[room].price }, placement?.priceAdjustment),
 	}))
-	// The party first, then those waiting here.
-	const people = useMemo(
-		() => [
-			...members.map((c) => ({ c, inParty: true })),
-			...waiting.map((c) => ({ c, inParty: false })),
-		],
-		[members, waiting],
-	)
-	const listLength = mode === 'rent' ? rooms.length : people.length
-	const at = Math.min(cursor, Math.max(0, listLength - 1))
+	const at = Math.min(cursor, Math.max(0, rooms.length - 1))
 
 	useEffect(() => {
 		if (!inn || !character) return
@@ -96,9 +82,7 @@ export const InnMenu = () => {
 				setCursor(0)
 				setMessage(rooms.length === 0 ? 'No rooms are offered.' : '')
 			} else if (mode === 'main' && k === 'm') {
-				setMode('party')
-				setCursor(0)
-				setMessage('')
+				setScreen('INN_PARTY')
 			} else if (k === 'p') {
 				tradeEngine.pool(character.id)
 				setMessage(`${character.name} now holds everyone's coins.`)
@@ -108,26 +92,14 @@ export const InnMenu = () => {
 			} else if (k === 'ArrowUp' && mode !== 'main') {
 				setCursor((c) => Math.max(0, c - 1))
 			} else if (k === 'ArrowDown' && mode !== 'main') {
-				setCursor((c) => Math.min(listLength - 1, c + 1))
+				setCursor((c) => Math.min(rooms.length - 1, c + 1))
 			} else if (k === 'Enter' && mode === 'rent' && rooms[at]) {
 				setConfirming(true)
-			} else if (k === 'Enter' && mode === 'party' && people[at]) {
-				const { c, inParty } = people[at]
-				const result = inParty
-					? tradeEngine.leaveParty(c.id)
-					: tradeEngine.joinParty(c.id)
-				setMessage(
-					'problem' in result
-						? result.problem
-						: inParty
-							? `${c.name} stays at the inn.`
-							: `${c.name} joins the party.`,
-				)
 			}
 			return true
 		})
 		return () => unbind()
-	}, [inn, character, members, mode, rooms, people, at, listLength, confirming])
+	}, [inn, character, members, mode, rooms, at, confirming, setScreen])
 
 	if (!inn || !character) return null
 	const coins = currencyText(character.currency ?? {})
@@ -137,11 +109,7 @@ export const InnMenu = () => {
 			<div className='mb-2 flex flex-wrap items-baseline justify-between gap-2'>
 				<h4 className='text-xs font-bold tracking-widest text-amber-500 uppercase'>
 					{innkeeper?.name ?? 'Innkeeper'} ·{' '}
-					{mode === 'main'
-						? 'Inn'
-						: mode === 'rent'
-							? 'Rent a room'
-							: `Party (${members.length}/${partyLimit})`}
+					{mode === 'main' ? 'Inn' : 'Rent a room'}
 				</h4>
 				<div className='flex gap-3 text-xs'>
 					{members.map((m, i) => (
@@ -194,32 +162,11 @@ export const InnMenu = () => {
 						</tbody>
 					</table>
 				))}
-			{mode === 'party' && (
-				<ul className='space-y-0.5'>
-					{people.map(({ c, inParty }, i) => (
-						<li
-							key={c.id}
-							className={cn(
-								'flex justify-between px-1',
-								i === at ? 'bg-amber-950/60 text-amber-300' : 'text-slate-300',
-							)}
-						>
-							<span>{c.name}</span>
-							<span className='text-xs text-slate-300'>
-								{inParty ? 'In the party' : 'Waiting here'}
-							</span>
-						</li>
-					))}
-				</ul>
-			)}
-
 			<p className='mt-2 h-4 text-xs font-bold text-rose-400'>{message}</p>
 			<p className='text-xs text-yellow-400'>
 				{mode === 'main'
 					? '[R]ent a room • [M]anage party • [P]ool coins • [1-9] Character • [ESC] Leave'
-					: mode === 'rent'
-						? '[↑/↓] Select • [ENTER] Rent • [P]ool coins • [1-9] Character • [ESC] Back'
-						: '[↑/↓] Select • [ENTER] Stay here / Join • [ESC] Back'}
+					: '[↑/↓] Select • [ENTER] Rent • [P]ool coins • [1-9] Character • [ESC] Back'}
 			</p>
 
 			{confirming && rooms[at] && (

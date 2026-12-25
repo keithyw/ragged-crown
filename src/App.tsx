@@ -22,6 +22,7 @@ import {
 	CharacterSheetScreen,
 	CutSceneScreen,
 	GameLayout,
+	InnPartyScreen,
 	LoadGameScreen,
 	MainMenuScreen,
 	PartyRosterScreen,
@@ -65,6 +66,7 @@ export default function App() {
 			{screen === 'CHARACTER_CREATION' && <CharacterCreationScreen />}
 			{screen === 'CHARACTER_SHEET' && <CharacterSheetScreen />}
 			{screen === 'PARTY_ROSTER' && <PartyRosterScreen />}
+			{screen === 'INN_PARTY' && <InnPartyScreen />}
 			{screen === 'CUT_SCENE' && <CutSceneScreen />}
 			{screen === 'WORLD_MAP' && (
 				<GameLayout
@@ -91,7 +93,9 @@ export default function App() {
 			{screen === 'WORLD_MAP' && isSearching && <SearchPrompt />}
 			{screen === 'WORLD_MAP' && isResting && <RestPrompt />}
 			{screen === 'WORLD_MAP' && isUsing && <ObjectUsePrompt />}
-			{screen === 'WORLD_MAP' && isSaving && <SavePrompt />}
+			{(screen === 'WORLD_MAP' || screen === 'INN_PARTY') && isSaving && (
+				<SavePrompt />
+			)}
 			{screen === 'WORLD_MAP' && isGameOptionsOpen && <GameOptionsMenu />}
 		</>
 	)

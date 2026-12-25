@@ -58,11 +58,20 @@ export const CharacterSheetScreen = () => {
 
 	const party = useGameStore((state) => state.party)
 
-	// The guild shows the pool of created characters; in the game the sheet
-	// shows the live party, which is the saved game's copy.
-	const character = (context === 'WORLD' ? party : createdCharacters).find(
-		(c) => c.id === inspectedId,
+	const waiting = useGameStore((state) =>
+		state.inn ? state.innRosters[state.inn.uid] : undefined,
 	)
+
+	// The guild shows the pool of created characters; in the game the sheet
+	// shows the live party, which is the saved game's copy. An inn also shows
+	// those waiting there and the created characters who never joined.
+	const character = (
+		context === 'WORLD'
+			? party
+			: context === 'INN'
+				? [...party, ...(waiting ?? []), ...createdCharacters]
+				: createdCharacters
+	).find((c) => c.id === inspectedId)
 	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
 	const [trade, setTrade] = useState<TradeState>(null)
 	const [itemCursor, setItemCursor] = useState(0)
@@ -270,7 +279,7 @@ export const CharacterSheetScreen = () => {
 	)
 
 	const handleBack = useCallback(() => {
-		if (context === 'GUILD') {
+		if (context === 'GUILD' || context === 'INN') {
 			// this might be wrong because of key bindings
 			getGameEngine().enterPartyRosterMode()
 		} else {
