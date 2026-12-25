@@ -31,7 +31,7 @@ import type { CellKey, Placement, Zone } from '@shared/types'
 import type { StoredDoc } from '@/services/ContentSource'
 
 /** How many event log messages are kept (newest first). */
-const MAX_LOG_MESSAGES = 20
+const MAX_LOG_MESSAGES = 100
 
 interface GameState {
 	activeCharacter: number | 0
@@ -85,6 +85,9 @@ interface GameState {
 	savePrompt: SavePrompt | null
 	/** The Game Options menu is open ([Game 45]). */
 	isGameOptionsOpen: boolean
+	/** The command reference at the bottom of the map screen. */
+	isCommandsOpen: boolean
+	toggleCommands: () => void
 	/** The title last saved or loaded, offered by the next save. */
 	saveTitle: string | null
 	selectedCharId: string
@@ -212,6 +215,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	savePrompt: null,
 	saveTitle: null,
 	isGameOptionsOpen: false,
+	isCommandsOpen: false,
 	selectedCharId: 'char-1',
 	subPhase: 'ACTION_SELECT',
 	selectedTargetIndex: 0,
@@ -329,6 +333,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setPlayerPosition: (position: Position) => set({ playerPosition: position }),
 	setSavePrompt: (savePrompt) => set({ savePrompt }),
 	setGameOptionsOpen: (isGameOptionsOpen) => set({ isGameOptionsOpen }),
+	toggleCommands: () =>
+		set((state) => ({ isCommandsOpen: !state.isCommandsOpen })),
 	setScreen: (screen) => set({ currentScreen: screen }),
 	setSelectedTargetIndex: (index) => set({ selectedTargetIndex: index }),
 	setSubPhase: (phase) => set({ subPhase: phase }),

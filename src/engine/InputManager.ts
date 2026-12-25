@@ -23,6 +23,15 @@ export class InputManager {
 	private handleKeyDown = (event: KeyboardEvent): void => {
 		if (event.repeat) return
 
+		// Ctrl+C opens the command list. No handler sees it, or its `c` would
+		// open the character sheet too.
+		if (event.ctrlKey && event.key.toLowerCase() === 'c') {
+			const { currentScreen, encounter, toggleCommands } =
+				useGameStore.getState()
+			if (currentScreen === 'WORLD_MAP' && !encounter) toggleCommands()
+			return
+		}
+
 		// Whatever this key logs is one command, highlighted in the event log.
 		useGameStore.getState().startCommand()
 

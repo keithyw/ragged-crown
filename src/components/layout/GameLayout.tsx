@@ -1,5 +1,5 @@
 interface GameLayoutProps {
-	/** Combat swaps the map and command list for the encounter; the log stays put. */
+	/** Combat swaps the map for the encounter and hides the commands. */
 	inCombat: boolean
 	header: React.ReactNode
 	mapViewport: React.ReactNode
@@ -30,9 +30,8 @@ export const GameLayout = ({
 
 			{/* Main Content Body */}
 			<div className='flex min-h-0 flex-1'>
-				{/* Left/Center Main Column */}
 				<div className='flex min-w-0 flex-1 flex-col gap-3 p-3'>
-					<div className='flex min-h-0 flex-1 items-start gap-3'>
+					<div className='flex min-h-0 flex-1 items-start justify-center gap-3'>
 						{inCombat ? (
 							// The encounter takes the map's place and the log stays where it is
 							// in exploration, so there is one place to look for it ([Game 27]).
@@ -40,17 +39,16 @@ export const GameLayout = ({
 								{encounterViewport}
 							</div>
 						) : (
-							/* The command list is as wide as the map and no wider */
-							<div className='flex shrink-0 flex-col gap-3'>
-								<div className='flex flex-col rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
-									{mapViewport}
-								</div>
-								<div className='flex w-0 min-w-full flex-col rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
-									{commandList}
-								</div>
+							<div className='flex shrink-0 flex-col rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
+								{mapViewport}
 							</div>
 						)}
-						<div className='flex min-w-0 flex-1 flex-col gap-3 self-stretch'>
+						{/* Roster above the time and log, capped so a wide window
+						    doesn't stretch them ([Game 46]). */}
+						<div className='flex max-w-2xl min-w-0 flex-1 flex-col gap-3 self-stretch'>
+							<div className='shrink-0 rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
+								{partyRoster}
+							</div>
 							<div className='rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
 								{clock}
 							</div>
@@ -60,12 +58,9 @@ export const GameLayout = ({
 						</div>
 					</div>
 				</div>
-
-				{/* Right Column: Party Roster */}
-				<aside className='flex w-96 flex-col border-l border-slate-800 bg-slate-900'>
-					{partyRoster}
-				</aside>
 			</div>
+
+			{!inCombat && commandList}
 
 			{/* Footer Hotkeys */}
 			{footer}

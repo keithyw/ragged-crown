@@ -14,7 +14,8 @@ export const PartyRoster = () => {
 		<div className={cn(SHAPES.panel, SURFACES.panelDark, 'p-3')}>
 			<PanelHeader title='Party Roster' subtitle={`${party.length} Members`} />
 
-			<div className='min-h-0 flex-1 scrollbar-thin scrollbar-thumb-slate-800 space-y-2 overflow-y-auto'>
+			{/* Six cards without SP bars; the rest scroll. */}
+			<div className='max-h-124 scrollbar-thin scrollbar-thumb-slate-800 space-y-2 overflow-y-auto'>
 				{sortedParty.length === 0 ? (
 					<div className='p-2 text-xs text-slate-600 italic'>
 						No party members...

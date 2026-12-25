@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { CommandList } from '@/components/commands/CommandList'
+import { CommandDrawer } from '@/components/commands/CommandDrawer'
 import { EncounterViewport } from '@/components/encounter/EncounterViewport'
 import { GiveItemMenu } from '@/components/inventory/GiveItemMenu'
 import { InnMenu } from '@/components/inventory/InnMenu'
@@ -73,9 +73,9 @@ export default function App() {
 					mapViewport={<OverheadMap />}
 					encounterViewport={<div>{<EncounterViewport />}</div>}
 					clock={<DayCounter />}
-					eventLog={<div>{<EventLog />}</div>}
-					commandList={<CommandList commands={WORLD_COMMANDS} />}
-					partyRoster={<div>{<PartyRoster />}</div>}
+					eventLog={<EventLog />}
+					commandList={<CommandDrawer commands={WORLD_COMMANDS} />}
+					partyRoster={<PartyRoster />}
 					footer={<div>{/* <HotkeyFooter /> */}</div>}
 				/>
 			)}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { MapSquare } from '@/components/map/MapSquare'
 import { PanelHeader } from '@/components/ui/PanelHeader'
 import { SPRITE_SIZE } from '@/constants'
@@ -14,48 +14,12 @@ import {
 } from '@/utils'
 
 const CELL_GAP_PX = 4 // gap-1 between cells
-const MAX_SCALE = 4
-// What the rest of the world screen takes from the window (see GameLayout):
-// the roster (w-96) and the middle panel's minimum, plus padding and borders.
-const CHROME_X_PX = 384 + 320 + 12 + 24 + 28 + 18
-// Body padding, panel padding and border, panel header, inner padding.
-const CHROME_Y_PX = 24 + 28 + 40 + 18
+// Sprites are always drawn at this size, whatever the window or the zone.
+const MAP_SCALE = 2
 
 // The map is always drawn in a square of this many cells, however small the
-// zone is, so the panel keeps one size and the command list below it stays in
-// view. A smaller zone is centred with padding.
+// zone is, so the panel keeps one size. A smaller zone is centred with padding.
 const MIN_SLOTS = 16
-
-/**
- * Whole-number sprite scale (1x to 4x) so the map square fits the window:
- * sprites stay crisp and the scale depends only on the square, never on the
- * zone's own shape.
- */
-const useMapScale = (width: number, height: number): number => {
-	const [win, setWin] = useState({
-		w: window.innerWidth,
-		h: window.innerHeight,
-	})
-	useEffect(() => {
-		const onResize = () =>
-			setWin({ w: window.innerWidth, h: window.innerHeight })
-		window.addEventListener('resize', onResize)
-		return () => window.removeEventListener('resize', onResize)
-	}, [])
-
-	const extent = (cells: number, scale: number) =>
-		cells * SPRITE_SIZE * scale + Math.max(0, cells - 1) * CELL_GAP_PX
-	let scale = 1
-	for (let s = 2; s <= MAX_SCALE; s++) {
-		if (
-			extent(width, s) <= win.w - CHROME_X_PX &&
-			extent(height, s) <= win.h - CHROME_Y_PX
-		) {
-			scale = s
-		}
-	}
-	return scale
-}
 
 interface OverheadMapProps {
 	title?: string
@@ -129,7 +93,7 @@ export const OverheadMap = ({ title = 'Overhead View' }: OverheadMapProps) => {
 
 	const { width, height } = currentZone?.dimensions || { width: 0, height: 0 }
 	const slots = Math.max(MIN_SLOTS, width, height)
-	const cellPx = SPRITE_SIZE * useMapScale(slots, slots)
+	const cellPx = SPRITE_SIZE * MAP_SCALE
 	const squarePx = slots * cellPx + (slots - 1) * CELL_GAP_PX
 
 	if (isMapLoading || !currentZone)
