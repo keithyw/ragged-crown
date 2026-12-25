@@ -195,8 +195,26 @@ export class GameEngine extends BaseGameEngine {
 				s.movePrompt,
 				s.restPrompt,
 				s.savePrompt,
-			].every((open) => open === null)
+			].every((open) => open === null) &&
+			!s.isGameOptionsOpen
 		)
+	}
+
+	/**
+	 * Drops the game being played, unsaved changes and all, for the main menu
+	 * ([Game 45]). The created characters are untouched.
+	 */
+	public quitToMainMenu(): void {
+		this.unbindWorldInput?.()
+		const store = useGameStore.getState()
+		store.resetRuntime()
+		useGameStore.setState({
+			party: [],
+			playerPosition: DEFAULT_STARTING_POSITION,
+			logs: [],
+			latestLogCount: 0,
+		})
+		store.setScreen('MAIN_MENU')
 	}
 
 	/**
@@ -207,12 +225,18 @@ export class GameEngine extends BaseGameEngine {
 		const store = useGameStore.getState()
 		const { currentZone } = store
 		if (!title.trim() || !currentZone) return
+		const thenQuit = store.savePrompt?.thenQuit
 		try {
 			if (!overwrite && SaveGameService.exists(title)) {
-				store.setSavePrompt({ step: 'confirm', title: title.trim() })
+				store.setSavePrompt({
+					step: 'confirm',
+					title: title.trim(),
+					thenQuit,
+				})
 				return
 			}
-			store.setSavePrompt(null)
+			// When quitting, the prompt stays up so no map command runs meanwhile.
+			if (!thenQuit) store.setSavePrompt(null)
 			const save = await buildSave(
 				{ ...store, currentZone },
 				title,
@@ -223,6 +247,7 @@ export class GameEngine extends BaseGameEngine {
 			SaveGameService.save(save)
 			useGameStore.setState({ saveTitle: save.title })
 			store.addLog(`> Game saved as "${save.title}".`)
+			if (thenQuit) this.quitToMainMenu()
 		} catch (e) {
 			console.error('Failed to save game:', e)
 			store.setSavePrompt(null)
@@ -387,6 +412,12 @@ export class GameEngine extends BaseGameEngine {
 					// Or the q is typed into the title field.
 					event.preventDefault()
 					useGameStore.getState().setSavePrompt({ step: 'title' })
+					return true
+				case 'x':
+				case 'X':
+					// Game Options: save, quit or load ([Game 45]).
+					if (!this.canSave()) return false
+					useGameStore.getState().setGameOptionsOpen(true)
 					return true
 				case 'e':
 				case 'E':

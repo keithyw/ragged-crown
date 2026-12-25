@@ -36,7 +36,9 @@ export const SavePrompt = () => {
 			} else if (prompt.step === 'confirm') {
 				const k = key.toLowerCase()
 				if (k === 'y') void getGameEngine().saveGame(prompt.title, true)
-				else if (k === 'n') setPrompt({ step: 'title' })
+				else if (k === 'n') {
+					setPrompt({ step: 'title', thenQuit: prompt.thenQuit })
+				}
 			} else if (
 				(key === 'ArrowUp' || key === 'ArrowDown') &&
 				titles.length > 0

@@ -19,4 +19,5 @@ export const WORLD_COMMANDS: CommandHelp[] = [
 	{ keys: 'R', label: 'Rest (8 hours; eats food away from a bed)' },
 	{ keys: 'C', label: 'Character sheet' },
 	{ keys: 'Q', label: 'Save the game' },
+	{ keys: 'X', label: 'Game Options (save, quit or load)' },
 ]

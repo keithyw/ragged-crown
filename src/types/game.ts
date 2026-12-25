@@ -65,7 +65,12 @@ export interface TradeSession {
 }
 
 /** The save command's prompts ([Game 41]): a title, then, if it is taken, whether to overwrite. */
-export type SavePrompt = { step: 'title' } | { step: 'confirm'; title: string }
+export type SavePrompt = (
+	{ step: 'title' } | { step: 'confirm'; title: string }
+) & {
+	/** Leave for the main menu once saved ([Game 45]). */
+	thenQuit?: boolean
+}
 
 /** The look command's one prompt: a direction ([Game 37]). */
 export type LookPrompt = { step: 'direction' }

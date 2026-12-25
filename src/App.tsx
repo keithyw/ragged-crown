@@ -5,6 +5,7 @@ import { GiveItemMenu } from '@/components/inventory/GiveItemMenu'
 import { InnMenu } from '@/components/inventory/InnMenu'
 import { TavernMenu } from '@/components/inventory/TavernMenu'
 import { TradeMenu } from '@/components/inventory/TradeMenu'
+import { GameOptionsMenu } from '@/components/commands/GameOptionsMenu'
 import { GetPrompt } from '@/components/commands/GetPrompt'
 import { LookPrompt } from '@/components/commands/LookPrompt'
 import { MovePrompt } from '@/components/commands/MovePrompt'
@@ -53,6 +54,7 @@ export default function App() {
 	const isSearching = useGameStore((state) => state.searchPrompt !== null)
 	const isSaving = useGameStore((state) => state.savePrompt !== null)
 	const isResting = useGameStore((state) => state.restPrompt !== null)
+	const isGameOptionsOpen = useGameStore((state) => state.isGameOptionsOpen)
 	const isUsing = useGameStore((state) => state.objectUsePrompt !== null)
 
 	return (
@@ -90,6 +92,7 @@ export default function App() {
 			{screen === 'WORLD_MAP' && isResting && <RestPrompt />}
 			{screen === 'WORLD_MAP' && isUsing && <ObjectUsePrompt />}
 			{screen === 'WORLD_MAP' && isSaving && <SavePrompt />}
+			{screen === 'WORLD_MAP' && isGameOptionsOpen && <GameOptionsMenu />}
 		</>
 	)
 }

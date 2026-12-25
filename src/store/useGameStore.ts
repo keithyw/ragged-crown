@@ -83,6 +83,8 @@ interface GameState {
 	globalFlags: Record<string, FlagValue>
 	/** The save command is waiting for a title or a yes ([Game 41]). */
 	savePrompt: SavePrompt | null
+	/** The Game Options menu is open ([Game 45]). */
+	isGameOptionsOpen: boolean
 	/** The title last saved or loaded, offered by the next save. */
 	saveTitle: string | null
 	selectedCharId: string
@@ -154,6 +156,7 @@ interface GameState {
 	) => void
 	setParty: (party: PlayerCharacter[]) => void
 	setSavePrompt: (prompt: SavePrompt | null) => void
+	setGameOptionsOpen: (isOpen: boolean) => void
 	setSubPhase: (phase: PlanningSubPhase) => void
 	setPlayerPosition: (position: Position) => void
 	setScreen: (screen: GameScreen) => void
@@ -208,6 +211,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	globalFlags: {},
 	savePrompt: null,
 	saveTitle: null,
+	isGameOptionsOpen: false,
 	selectedCharId: 'char-1',
 	subPhase: 'ACTION_SELECT',
 	selectedTargetIndex: 0,
@@ -324,6 +328,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setParty: (party) => set({ party }),
 	setPlayerPosition: (position: Position) => set({ playerPosition: position }),
 	setSavePrompt: (savePrompt) => set({ savePrompt }),
+	setGameOptionsOpen: (isGameOptionsOpen) => set({ isGameOptionsOpen }),
 	setScreen: (screen) => set({ currentScreen: screen }),
 	setSelectedTargetIndex: (index) => set({ selectedTargetIndex: index }),
 	setSubPhase: (phase) => set({ subPhase: phase }),
@@ -369,6 +374,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 			restPrompt: null,
 			savePrompt: null,
 			saveTitle: null,
+			isGameOptionsOpen: false,
 			globalFlags: {},
 			zoneFlags: {},
 			interactionRuns: {},
