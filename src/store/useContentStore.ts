@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ItemDef, LootDoc, MonsterDef, TileDef } from '@shared/types'
+import type { ItemDef, LootDoc, MonsterDef, Race, TileDef } from '@shared/types'
 import type { Sprite } from '@/types'
 import { contentSource, type StoredDoc } from '@/services/ContentSource'
 import type { EntityDef } from '@/utils/content'
@@ -15,6 +15,7 @@ interface ContentStore {
 	monsters: ById<MonsterDef>
 	/** Item pools and loot tables (DATA-MODEL.md 10), told apart by `kind`. */
 	lootTables: ById<LootDoc>
+	races: ById<Race>
 	isLoaded: boolean
 	loadDefs: () => Promise<void>
 }
@@ -29,18 +30,28 @@ export const useContentStore = create<ContentStore>((set) => ({
 	entities: new Map(),
 	monsters: new Map(),
 	lootTables: new Map(),
+	races: new Map(),
 	isLoaded: false,
 	loadDefs: async () => {
-		const [tiles, items, entities, merchants, monsters, sprites, lootTables] =
-			await Promise.all([
-				contentSource.getAll<TileDef>('tile_defs'),
-				contentSource.getAll<ItemDef>('items'),
-				contentSource.getAll<EntityDef>('entities'),
-				contentSource.getAll<EntityDef>('merchants'),
-				contentSource.getAll<MonsterDef>('monsters'),
-				contentSource.getAll<Sprite>('sprites'),
-				contentSource.getAll<LootDoc>('loot_tables'),
-			])
+		const [
+			tiles,
+			items,
+			entities,
+			merchants,
+			monsters,
+			sprites,
+			lootTables,
+			races,
+		] = await Promise.all([
+			contentSource.getAll<TileDef>('tile_defs'),
+			contentSource.getAll<ItemDef>('items'),
+			contentSource.getAll<EntityDef>('entities'),
+			contentSource.getAll<EntityDef>('merchants'),
+			contentSource.getAll<MonsterDef>('monsters'),
+			contentSource.getAll<Sprite>('sprites'),
+			contentSource.getAll<LootDoc>('loot_tables'),
+			contentSource.getAll<Race>('races'),
+		])
 		set({
 			tiles: byId(tiles),
 			items: byId(items),
@@ -49,6 +60,7 @@ export const useContentStore = create<ContentStore>((set) => ({
 			entities: byId([...entities, ...merchants]),
 			monsters: byId(monsters),
 			lootTables: byId(lootTables),
+			races: byId(races),
 			isLoaded: true,
 		})
 	},

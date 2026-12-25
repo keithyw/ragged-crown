@@ -1,6 +1,7 @@
 import { STATUS_ABBR, STATUS_LABEL, TEXT } from '@/constants'
+import { useContentStore } from '@/store/useContentStore'
 import type { PlayerCharacter } from '@/types'
-import { cn, statusesOf } from '@/utils'
+import { cn, raceName, statusesOf } from '@/utils'
 
 /** More than this and the rest collapse into a +N. */
 const MAX_STATUS_CHIPS = 2
@@ -24,6 +25,7 @@ export const CharacterCard = ({
 		sp,
 		statuses,
 	} = playerCharacter
+	const races = useContentStore((state) => state.races)
 
 	const shown = statusesOf({ hp, statuses })
 	const hpPercent = Math.max(0, Math.min(100, (hp.current / hp.max) * 100))
@@ -48,7 +50,7 @@ export const CharacterCard = ({
 					</span>
 				</div>
 				<span className='font-mono text-[10px] text-slate-400 capitalize'>
-					Lvl {level} {race} {charClass}
+					Lvl {level} {raceName(races, race)} {charClass}
 				</span>
 			</div>
 

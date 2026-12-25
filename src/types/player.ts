@@ -9,7 +9,6 @@ export type Status = 'dead' | 'asleep' | 'unconscious'
 export type ClassType = 'Fighter' | 'Mage' | 'Cleric' | 'Rogue' | 'Paladin'
 
 export type GenderType = 'male' | 'female' | 'non-binary'
-export type Race = 'human' | 'elf' | 'dwarf' | 'half-orc' | 'halfling'
 export interface ResourceBar {
 	current: number
 	max: number
@@ -113,7 +112,8 @@ export interface PlayerCharacter {
 	id: string
 	name: string
 	gender: GenderType
-	race: Race
+	/** A race's business `id`, in any case; an `_id` also resolves. */
+	race: string
 	class?: ClassType
 	level: number
 	/** Experience; negative for a starting character ([Combat 22]). */

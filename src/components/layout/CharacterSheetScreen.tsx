@@ -16,6 +16,7 @@ import {
 	heldCurrencies,
 	initiativeRating,
 	qualifiedName,
+	raceName,
 	slotOf,
 	statusesOf,
 	nextUseChoice,
@@ -120,6 +121,7 @@ export const CharacterSheetScreen = () => {
 	// Equip mode ([Inventory 51]): Space toggles entries until Escape.
 	const [equipMode, setEquipMode] = useState(false)
 	const items = useContentStore((state) => state.items)
+	const races = useContentStore((state) => state.races)
 
 	// The quest-item check comes before the confirmation.
 	// Shared by the D key and the preview's Drop button.
@@ -655,7 +657,8 @@ export const CharacterSheetScreen = () => {
 						{character.name}
 					</h1>
 					<p className='mt-1 text-xs text-slate-500 uppercase'>
-						Level {character.level} • {character.gender} • {character.race}
+						Level {character.level} • {character.gender} •{' '}
+						{raceName(races, character.race)}
 					</p>
 				</div>
 				<button
