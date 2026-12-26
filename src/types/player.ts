@@ -57,7 +57,7 @@ export type CharacterCurrency = Partial<Record<Currency, number>>
 /**
  * Where a piece can be equipped (tools DATA-MODEL.md section 7, [Inventory 37]).
  * One slot per armor `type`, except 10 rings (fingers) and 2 earrings. `hand1`
- * and `hand2` hold weapons; a shield has its own slot. No primary hand.
+ * and `hand2` hold weapons; a shield has its own slot, and so does ammo. No primary hand.
  */
 export type EquipmentSlot =
 	| 'head'
@@ -76,6 +76,7 @@ export type EquipmentSlot =
 	| `earring${1 | 2}`
 	| 'hand1'
 	| 'hand2'
+	| 'ammo'
 
 /**
  * What a character has equipped: slot to the `uid` of an inventory entry. A

@@ -148,7 +148,8 @@ export const takeFromInventory = (
 	let remaining = quantity
 	const inventory: InventoryEntry[] = []
 	for (const entry of character.inventory ?? []) {
-		if (entry.itemId !== itemId || remaining === 0) {
+		// An empty quiver holds nothing to take, and stays.
+		if (entry.itemId !== itemId || remaining === 0 || entry.quantity === 0) {
 			inventory.push(entry)
 			continue
 		}

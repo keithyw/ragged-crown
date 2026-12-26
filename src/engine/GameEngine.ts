@@ -1352,7 +1352,8 @@ export class GameEngine extends BaseGameEngine {
 				if (c.id !== to.id) return c
 				// A lit or part-used entry moves as it is, keeping its state
 				// ([Game 36]); anything else joins the receiver's piles.
-				return entry.light || entry.usesSpent
+				// So does an empty quiver: there is nothing to add to a pile.
+				return entry.light || entry.usesSpent || quantity === 0
 					? { ...c, inventory: [...(c.inventory ?? []), entry] }
 					: addToInventory(c, entry.itemId, def, quantity, entry.qualifiers)
 			}),

@@ -1,5 +1,6 @@
 import type { Qualifiers, RandomRoll } from '@shared/types'
 import { ATTRIBUTE_EFFECTS } from '@/constants'
+import type { AmmoType } from '@shared/types'
 import { sameQualifiers } from './qualifiers'
 import { tableModifier } from './stats'
 import type {
@@ -21,6 +22,8 @@ type EquipInfo = {
 	/** An item that is a light is held like a one-handed weapon ([Game 36]). */
 	light?: object
 	maxQuantity?: number
+	/** An item that is ammo (a quiver), held in the one ammo slot. */
+	ammoType?: AmmoType
 }
 type EquipLookup = Map<string, EquipInfo>
 
@@ -110,6 +113,47 @@ const fitShield = (
 	)
 }
 
+/** The ammo a missile weapon shoots, by weapon type (DATA-MODEL.md 28). */
+const AMMO_FOR: Partial<Record<string, AmmoType>> = {
+	bow: 'arrow',
+	crossbow: 'bolt',
+	sling: 'stone',
+}
+
+/** A weapon and ammo that don't match are never both equipped: newest wins. */
+const unequipWrongAmmo = (
+	character: PlayerCharacter,
+	equipment: Equipment,
+	weaponType: string | undefined,
+	defs: EquipLookup,
+): Equipment => {
+	const wanted = AMMO_FOR[weaponType ?? '']
+	const entry = character.inventory?.find((e) => e.uid === equipment.ammo)
+	const loaded = entry && defs.get(entry.itemId)?.ammoType
+	return wanted && loaded && loaded !== wanted
+		? without(equipment, ['ammo'])
+		: equipment
+}
+
+/** Puts ammo in its slot, and takes a weapon that can't shoot it out of hand. */
+const equipAmmo = (
+	character: PlayerCharacter,
+	uid: string,
+	ammoType: AmmoType,
+	defs: EquipLookup,
+): PlayerCharacter => {
+	const equipment = character.equipment ?? {}
+	const wrong = HAND_SLOTS.filter((slot) => {
+		const entry = character.inventory?.find((e) => e.uid === equipment[slot])
+		const wanted = AMMO_FOR[(entry && defs.get(entry.itemId)?.type) ?? '']
+		return wanted !== undefined && wanted !== ammoType
+	})
+	return {
+		...character,
+		equipment: { ...without(equipment, wrong), ammo: uid },
+	}
+}
+
 /**
  * Every check before a piece is equipped, in one place so more can join them
  * (a priest and sharp weapons, a mage and swords: class and race, later).
@@ -122,8 +166,13 @@ const equipProblem = (
 ): string | undefined => {
 	if (!entry) return 'That is not in this inventory.'
 	const def = defs.get(entry.itemId)
-	if (def?.kind !== 'weapon' && def?.kind !== 'armor' && !def?.light) {
-		return 'Only weapons, armor and lights can be equipped.'
+	if (
+		def?.kind !== 'weapon' &&
+		def?.kind !== 'armor' &&
+		!def?.light &&
+		!def?.ammoType
+	) {
+		return 'Only weapons, armor, lights and ammo can be equipped.'
 	}
 	if (slotOf(character, entry.uid)) return 'That is already equipped.'
 	if (def.type === 'brooch' && !character.equipment?.cloak) {
@@ -179,6 +228,8 @@ const stowLights = (
  * - A taken armor slot swaps: the old piece is unequipped. A ring or earring
  *   goes in the first free slot, or replaces the first one when all are taken.
  * - A brooch needs a cloak worn.
+ * - Ammo goes in the one ammo slot and takes no hand. It and a missile weapon
+ *   that can't shoot it are never both equipped ([Inventory 54]).
  * - Hands: a two-handed weapon alone, or two one-handed weapons, or one weapon
  *   and a shield. A one-handed weapon goes in a free hand; with both full, the
  *   first equipped weapon in the inventory array is unequipped.
@@ -205,7 +256,11 @@ const place = (
 	const problem = equipProblem(character, entry, defs)
 	if (problem || !entry) return { problem: problem ?? '' }
 	const def = defs.get(entry.itemId)!
-	const equipment = character.equipment ?? {}
+	let equipment = character.equipment ?? {}
+
+	if (def.ammoType) {
+		return { character: equipAmmo(character, uid, def.ammoType, defs) }
+	}
 
 	if (def.kind === 'armor') {
 		const slots = slotsFor(def.type ?? '')
@@ -227,6 +282,8 @@ const place = (
 		)
 		return place({ ...character, inventory }, one.uid, defs)
 	}
+
+	equipment = unequipWrongAmmo(character, equipment, def.type, defs)
 
 	// A weapon or a light. Two-handed clears both hands and the shield; otherwise it takes
 	// a free hand after the hands are made to fit.

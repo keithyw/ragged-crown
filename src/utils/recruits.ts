@@ -39,7 +39,10 @@ export const npcCharacter = (
 		inventory: gear.map(({ uid, itemId, quantity, qualifiers }) => ({
 			uid,
 			itemId,
-			...(quantity !== undefined && { quantity }),
+			// Ammo always shows a count, so one left blank is 1.
+			...((quantity !== undefined || items.get(itemId)?.ammoType) && {
+				quantity: quantity ?? 1,
+			}),
 			...(qualifiers && { qualifiers }),
 		})),
 		equipment,

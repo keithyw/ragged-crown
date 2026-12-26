@@ -26,7 +26,10 @@ export interface Price {
 
 /** What a def needs for trading: its value, and whether it can be sold. */
 export type TradeDef = Pick<CarriedDef, 'value' | 'isQuestItem'> &
-	Pick<ItemDef, 'isCurrency'> & { kind?: string; isMissile?: boolean }
+	Pick<ItemDef, 'isCurrency' | 'ammoType'> & {
+		kind?: string
+		isMissile?: boolean
+	}
 
 export const bronzeOf = (price: Price): number =>
 	CURRENCY_VALUES[price.currency] * price.amount
@@ -104,7 +107,7 @@ export const pay = (
  */
 export const dealsIn = (
 	type: MerchantType,
-	def: { kind: string; isMissile?: boolean },
+	def: { kind: string; isMissile?: boolean; ammoType?: string },
 ): boolean => {
 	switch (type) {
 		case 'trader':
@@ -112,7 +115,10 @@ export const dealsIn = (
 		case 'blacksmith':
 			return def.kind === 'weapon' && !def.isMissile
 		case 'bowyer':
-			return def.kind === 'weapon' && !!def.isMissile
+			return (
+				(def.kind === 'weapon' && !!def.isMissile) ||
+				(def.kind === 'item' && !!def.ammoType)
+			)
 		case 'armorer':
 			return def.kind === 'armor'
 		default:
@@ -135,9 +141,15 @@ export const sellableEntries = (
 			!equipped.has(e.uid) &&
 			!def.isQuestItem &&
 			!def.isCurrency &&
+			// An empty quiver has nothing to sell.
+			e.quantity !== 0 &&
 			def.value !== undefined &&
 			(!buyer ||
-				dealsIn(buyer, { kind: def.kind ?? '', isMissile: def.isMissile }))
+				dealsIn(buyer, {
+					kind: def.kind ?? '',
+					isMissile: def.isMissile,
+					ammoType: def.ammoType,
+				}))
 		)
 	})
 }

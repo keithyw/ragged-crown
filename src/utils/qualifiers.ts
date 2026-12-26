@@ -14,7 +14,7 @@ import {
 type Rand = () => number
 
 /** What the roll reads of a def. The store types every item as `ItemDef`. */
-type GearInfo = { kind: string; type?: string }
+type GearInfo = { kind: string; type?: string; ammoType?: string }
 
 /**
  * Quality is rolled in percent ([Game 24]): Normal 50, Poor and Good 15 each,
@@ -109,8 +109,8 @@ export const rollMaterial = (
 
 /**
  * The qualifiers an instance of a def ends up with: what the designer set is
- * kept, and only what is missing is rolled ([Game 24]). Anything but a weapon
- * or armor has none.
+ * kept, and only what is missing is rolled ([Game 24]). Ammo takes a quality
+ * and no material; anything else but a weapon or armor has none.
  */
 export const completeQualifiers = (
 	def: GearInfo | undefined,
@@ -118,6 +118,11 @@ export const completeQualifiers = (
 	config: DifficultyConfig | undefined,
 	rand: Rand = Math.random,
 ): Qualifiers | undefined => {
+	if (def?.kind === 'item' && def.ammoType) {
+		return {
+			quality: authored?.quality ?? rollQuality(rand, config?.qualityWeights),
+		}
+	}
 	if (def?.kind !== 'weapon' && def?.kind !== 'armor') return undefined
 	const material =
 		authored?.material ?? rollMaterial(def.kind, def.type ?? '', config, rand)

@@ -46,7 +46,11 @@ export const InventoryPanel = ({
 	const canEquip =
 		selectedKind === 'weapon' ||
 		selectedKind === 'armor' ||
-		(!!selected && !!items.get(selected.itemId)?.light)
+		(!!selected &&
+			!!(
+				items.get(selected.itemId)?.light ||
+				items.get(selected.itemId)?.ammoType
+			))
 	const canUse = !!selected && usesOf(items.get(selected.itemId)).length > 0
 
 	return (
