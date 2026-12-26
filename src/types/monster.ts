@@ -12,7 +12,8 @@ export interface MonsterGroup {
 	id: string
 	name: string
 	count: number
-	inMeleeRange: boolean
+	/** Feet from the party, in tens; 10 is melee ([Combat 36]). */
+	distance: number
 	monsters: ActiveMonster[]
 }
 

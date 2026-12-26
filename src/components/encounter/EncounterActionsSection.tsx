@@ -2,7 +2,7 @@ import { TEXT } from '@/constants'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
 import type { CombatPhase, PlayerCharacter } from '@/types'
-import { canCast, classNames, cn } from '@/utils'
+import { canCast, canPartyAdvance, classNames, cn } from '@/utils'
 
 interface EncounterActionsSectionProps {
 	activeCharacter: number | 0
@@ -75,6 +75,14 @@ export const EncounterActionsSection = ({
 								>
 									[D] Defend
 								</button>
+								{!hasActions && canPartyAdvance(encounter) && (
+									<button
+										onClick={() => handleAction('v')}
+										className='rounded border border-slate-700 bg-slate-800 px-3 py-1 text-slate-200 hover:bg-slate-700'
+									>
+										[V] Party Advances
+									</button>
+								)}
 								{canCast(classes, currentCharacter) && (
 									<button
 										onClick={() => handleAction('c')}

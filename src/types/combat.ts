@@ -11,7 +11,7 @@ export type CombatPhase =
 export type PlanningSubPhase =
 	'ACTION_SELECT' | 'TARGET_SELECT' | 'SPELL_SELECT'
 
-export type CombatActionType = 'ATTACK' | 'DEFEND' | 'CAST_SPELL'
+export type CombatActionType = 'ATTACK' | 'DEFEND' | 'CAST_SPELL' | 'ADVANCE'
 
 export interface SelectedTarget {
 	type: 'MONSTER_GROUP' | 'PARTY_MEMBER'

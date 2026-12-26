@@ -15,11 +15,49 @@ import type {
 	ActiveEncounter,
 	ActiveMonster,
 	CharacterCurrency,
+	MonsterGroup,
 	PlayerCharacter,
 } from '@/types'
 import type { MonsterDef, RandomRoll } from '@shared/types'
 import { equippedWeapon, equippedWeapons, type HandSlot } from './equipment'
 import { tableModifier } from './stats'
+import { isDown } from './status'
+
+/** The distance a melee attack reaches ([Combat 36], DATA-MODEL.md 27). */
+export const MELEE_DISTANCE = 10
+
+export const inMelee = (group: Pick<MonsterGroup, 'distance'>): boolean =>
+	group.distance <= MELEE_DISTANCE
+
+/** 10' closer, never past melee. */
+export const closerBy10 = (distance: number): number =>
+	Math.max(MELEE_DISTANCE, distance - 10)
+
+/** The party may advance only when no group still standing is in melee. */
+export const canPartyAdvance = (encounter: ActiveEncounter | null): boolean => {
+	const standing = (encounter?.groups ?? []).filter((g) =>
+		g.monsters.some((m) => !isDown(m)),
+	)
+	return standing.length > 0 && !standing.some(inMelee)
+}
+
+/**
+ * The groups (by index; two can share a def) that will advance this round: each
+ * one out of melee rolls its def's `advanceChance` once ([Combat 36]).
+ */
+export const rollAdvances = (
+	groups: MonsterGroup[],
+	defs: { get: (id: string) => Pick<MonsterDef, 'advanceChance'> | undefined },
+	rand: () => number = Math.random,
+): Set<number> => {
+	const advancing = new Set<number>()
+	groups.forEach((group, i) => {
+		if (inMelee(group)) return
+		const def = defs.get(group.monsters[0]?.templateId ?? '')
+		if (rand() * 100 < (def?.advanceChance ?? 0)) advancing.add(i)
+	})
+	return advancing
+}
 
 /**
  * The dice a monster hits with: its first melee attack ([Combat 34]), or its

@@ -2,7 +2,7 @@ import { Layer } from '@/components/map/MapSquare'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
 import type { ActiveEncounter, MonsterGroup } from '@/types'
-import { cn } from '@/utils'
+import { cn, inMelee } from '@/utils'
 import { MonsterEncounterStats } from './MonsterEncounterStats'
 
 interface MonsterGroupSectionProps {
@@ -28,8 +28,8 @@ export const MonsterGroupSection = ({
 		originalIndex,
 	}))
 
-	const meleeGroups = indexedGroups.filter(({ group }) => group.inMeleeRange)
-	const rangedGroups = indexedGroups.filter(({ group }) => !group.inMeleeRange)
+	const meleeGroups = indexedGroups.filter(({ group }) => inMelee(group))
+	const rangedGroups = indexedGroups.filter(({ group }) => !inMelee(group))
 
 	const renderGroup = (group: MonsterGroup, originalIndex: number) => {
 		const isSelected = isTargeting && originalIndex === selectedTargetIndex
@@ -44,6 +44,9 @@ export const MonsterGroupSection = ({
 						: 'border-slate-800 bg-slate-900/60',
 				)}
 			>
+				<div className='mb-1 text-right text-[10px] text-slate-500'>
+					{group.distance}&apos;
+				</div>
 				{group.monsters.map((monster, midx) => (
 					<MonsterEncounterStats
 						key={monster.id}

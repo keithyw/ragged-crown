@@ -26,6 +26,11 @@ import {
 	mitigate,
 	xpShare,
 	monsterDamage,
+	MELEE_DISTANCE,
+	canPartyAdvance,
+	closerBy10,
+	inMelee,
+	rollAdvances,
 } from '@/utils/combat'
 import { addXp, canCast } from '@/utils/character'
 import {
@@ -181,6 +186,15 @@ export class CombatEngine {
 			this.queueOrPromptTarget('ATTACK')
 			return true
 		}
+		// The whole party's round, so only before anyone has a command.
+		if (
+			key === 'v' &&
+			store.actionQueue.length === 0 &&
+			canPartyAdvance(store.encounter)
+		) {
+			this.queuePartyAdvance()
+			return true
+		}
 		if (key === 'd') {
 			this.commitAction('DEFEND')
 			return true
@@ -192,6 +206,22 @@ export class CombatEngine {
 			}
 		}
 		return false
+	}
+
+	/**
+	 * The party advances ([Combat 36]): one action for everyone, on the
+	 * initiative of the fastest character still up.
+	 */
+	private queuePartyAdvance(): void {
+		const store = useGameStore.getState()
+		const [fastest] = store.party
+			.filter((p) => !isDown(p))
+			.sort((a, b) => b.attributes.speed - a.attributes.speed)
+		if (!fastest) return
+		store.queueAction({ actorId: fastest.id, actionType: 'ADVANCE' })
+		store.addLog('> The party will advance.')
+		store.setCombatPhase('CONFIRMATION')
+		this.bindConfirmationInputs()
 	}
 
 	private queueOrPromptTarget(actionType: CombatActionType): void {
@@ -252,7 +282,6 @@ export class CombatEngine {
 	public createMonsterGroup(
 		monsterTemplate: StoredDoc<MonsterDef>,
 		count: number,
-		inMeleeRange: boolean,
 	): MonsterGroup {
 		const monsters: ActiveMonster[] = []
 
@@ -275,7 +304,7 @@ export class CombatEngine {
 			id: `group-${monsterTemplate.id}`,
 			name: monsterTemplate.name,
 			count: monsters.length,
-			inMeleeRange,
+			distance: monsterTemplate.distance ?? MELEE_DISTANCE,
 			monsters,
 		}
 	}
@@ -311,16 +340,14 @@ export class CombatEngine {
 			id: `enc-${Date.now()}`,
 			zoneId: zone.id,
 			difficultyLevel: config.level,
-			groups: [
-				this.createMonsterGroup(monster, rollNumberAppearing(monster), true),
-			],
+			groups: [this.createMonsterGroup(monster, rollNumberAppearing(monster))],
 			phase: 'INIT',
 		}
 	}
 
 	/**
-	 * A set encounter ([Combat 7]): the placement's monster groups, each in
-	 * melee range. A blank count is rolled from the def's numberAppearing; a
+	 * A set encounter ([Combat 7]): the placement's monster groups, each at its
+	 * def's distance. A blank count is rolled from the def's numberAppearing; a
 	 * unique monster is always one.
 	 */
 	public buildSetEncounter(
@@ -345,7 +372,7 @@ export class CombatEngine {
 					}
 				}
 			}
-			built.push(this.createMonsterGroup(def, count, true))
+			built.push(this.createMonsterGroup(def, count))
 		}
 		if (built.length === 0) return undefined
 		return {
@@ -474,6 +501,14 @@ export class CombatEngine {
 
 		// Nobody left in the group: the attack is skipped silently ([Combat 20]).
 		if (!targetMonster) return
+
+		// Every attack is melee for now; shooting is [Combat 38].
+		if (!inMelee(targetGroup)) {
+			store.addLog(
+				`> [${initiative}] ${actor.name} can't reach ${targetGroup.name}!`,
+			)
+			return
+		}
 
 		// The weapon, quality and strength are worked out in one place, so the
 		// character sheet's range matches ([Inventory 46]). A dual wielder's
@@ -758,7 +793,17 @@ export class CombatEngine {
 					action: QueuedAction
 					initiative: number
 			  }
-			| { side: 'monster'; monster: ActiveMonster; initiative: number }
+			| {
+					side: 'monster'
+					monster: ActiveMonster
+					groupIndex: number
+					initiative: number
+			  }
+
+		// Rolled before anything else; the move itself waits for the group's
+		// turn ([Combat 36]).
+		const advancing = rollAdvances(store.encounter?.groups ?? [], monsterDefs)
+		const advanced = new Set<number>()
 
 		// One turn per queued action, so a dual wielder's two attacks each roll
 		// their own initiative with their own weapon ([Combat 27]).
@@ -775,12 +820,13 @@ export class CombatEngine {
 							initiative: initiativeRating(p, items, action.weaponSlot) + d6(),
 						})),
 				),
-			...(store.encounter?.groups ?? []).flatMap((g) =>
+			...(store.encounter?.groups ?? []).flatMap((g, groupIndex) =>
 				g.monsters
 					.filter((m) => !isDown(m))
 					.map((m): Turn => ({
 						side: 'monster',
 						monster: m,
+						groupIndex,
 						initiative:
 							(monsterDefs.get(m.templateId)?.initiative ?? BASE_INITIATIVE) +
 							d6(),
@@ -793,7 +839,19 @@ export class CombatEngine {
 
 		for (const turn of turns) {
 			if (turn.side === 'monster') {
-				if (!isDown(turn.monster)) {
+				if (isDown(turn.monster)) continue
+				const group = useGameStore.getState().encounter?.groups[turn.groupIndex]
+				if (!group) continue
+				// The group's turn is that of its first member to act. A group the
+				// party already reached has nowhere to go, so it fights.
+				if (advancing.delete(turn.groupIndex) && !inMelee(group)) {
+					this.advanceGroup(turn.groupIndex, turn.initiative)
+					advanced.add(turn.groupIndex)
+					continue
+				}
+				// A group that moved attacks with nobody this round. Out of melee
+				// there is no attack yet; shooting is [Combat 37].
+				if (!advanced.has(turn.groupIndex) && inMelee(group)) {
 					this.resolveMonsterAttack(turn.monster, turn.initiative)
 				}
 				continue
@@ -816,6 +874,8 @@ export class CombatEngine {
 				)
 			} else if (action.actionType === 'CAST_SPELL') {
 				store.addLog(`> [${turn.initiative}] ${actor.name} weaves a spell!`)
+			} else if (action.actionType === 'ADVANCE') {
+				this.advanceParty(turn.initiative)
 			}
 		}
 
@@ -823,6 +883,29 @@ export class CombatEngine {
 		// A round is a minute on the clock ([Time 14]).
 		store.passTime(1)
 		this.evaluateCombatOutcome()
+	}
+
+	private advanceGroup(groupIndex: number, initiative: number): void {
+		const store = useGameStore.getState()
+		const encounter = store.encounter
+		const group = encounter?.groups[groupIndex]
+		if (!encounter || !group) return
+		group.distance = closerBy10(group.distance)
+		store.addLog(
+			`> [${initiative}] ${group.name} advances to ${group.distance}'!`,
+		)
+		store.setEncounter({ ...encounter })
+	}
+
+	private advanceParty(initiative: number): void {
+		const store = useGameStore.getState()
+		const encounter = store.encounter
+		if (!encounter) return
+		for (const group of encounter.groups) {
+			group.distance = closerBy10(group.distance)
+		}
+		store.addLog(`> [${initiative}] The party advances!`)
+		store.setEncounter({ ...encounter })
 	}
 
 	public finishCombat(): void {

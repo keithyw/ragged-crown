@@ -153,7 +153,9 @@ Talking (`T`) toward a **merchant** placement (`defKind: 'merchant'`) opens the 
 
 **Starting.** `GameEngine.movePlayer` builds an encounter with `generateEncounter(zone, tile)`, unbinds world input, stores it, and calls `enterCombat(onExit)` with a callback back to `enterWorldMode()`.
 
-**Encounter generation** (`utils/encounters.ts`, [Combat 24]). The candidates are the non-unique monsters at most the configuration's level that either list the terrain stepped on (`terrain`) or are in the configuration's `monsterIds` (`config`). One is picked by rarity weight (`RARITY_WEIGHTS`, each monster's weight over the total) and as many appear as its `numberAppearing` rolls, in one melee-range group. With no candidates `generateEncounter` returns undefined and nothing starts. HP is the def's `hp`. Several random groups in one encounter are not built.
+**Encounter generation** (`utils/encounters.ts`, [Combat 24]). The candidates are the non-unique monsters at most the configuration's level that either list the terrain stepped on (`terrain`) or are in the configuration's `monsterIds` (`config`). One is picked by rarity weight (`RARITY_WEIGHTS`, each monster's weight over the total) and as many appear as its `numberAppearing` rolls, in one group. With no candidates `generateEncounter` returns undefined and nothing starts. HP is the def's `hp`. Several random groups in one encounter are not built.
+
+**Distance** ([Combat 36], tools' `DATA-MODEL.md` 27). Each `MonsterGroup` has a `distance` in feet, from its def (blank = 10, melee). `executeRound` first rolls `advanceChance` for each group out of melee (`rollAdvances`); a group that passed moves 10' on the turn of its first member to act and attacks nobody that round. Melee attacks reach only a group at 10' when they resolve, and monsters out of melee don't attack yet ([Combat 37], [Combat 38]). `V` (party advances) is offered to the first actor when no standing group is in melee: it queues one `ADVANCE` action for the whole party.
 
 **Phases** (`CombatPhase`) and their keys:
 
