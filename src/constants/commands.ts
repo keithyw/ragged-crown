@@ -17,7 +17,7 @@ export const WORLD_COMMANDS: CommandHelp[] = [
 	{ keys: 'U', label: 'Use (then a direction, and who uses it)' },
 	{ keys: 'M', label: 'Move (pick a thing, then push it one space)' },
 	{ keys: 'R', label: 'Rest (8 hours; eats food away from a bed)' },
-	{ keys: 'C', label: 'Character sheet' },
+	{ keys: 'I', label: 'Character sheet (inventory)' },
 	{ keys: 'Q', label: 'Save the game' },
 	{ keys: 'X', label: 'Game Options (save, quit or load)' },
 ]

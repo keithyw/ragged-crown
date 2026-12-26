@@ -476,8 +476,8 @@ export class GameEngine extends BaseGameEngine {
 					if (!useGameStore.getState().currentZone) return false
 					this.rest()
 					return true
-				case 'c':
-				case 'C': {
+				case 'i':
+				case 'I': {
 					// First party member by order; cycling members comes later.
 					const [first] = [...useGameStore.getState().party].sort(
 						(a, b) => a.order - b.order,
