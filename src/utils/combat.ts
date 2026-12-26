@@ -17,9 +17,22 @@ import type {
 	CharacterCurrency,
 	PlayerCharacter,
 } from '@/types'
-import type { MonsterDef } from '@shared/types'
+import type { MonsterDef, RandomRoll } from '@shared/types'
 import { equippedWeapon, equippedWeapons, type HandSlot } from './equipment'
 import { tableModifier } from './stats'
+
+/**
+ * The dice a monster hits with: its first melee attack ([Combat 34]), or its
+ * first attack if it only shoots. Choosing by distance is [Combat 37]. A
+ * monster stored before attack lists still has a single `damage`.
+ */
+export const monsterDamage = (
+	def: (Partial<MonsterDef> & { damage?: RandomRoll }) | undefined,
+): RandomRoll | undefined => {
+	const attack =
+		def?.attacks?.find((a) => a.range === undefined) ?? def?.attacks?.[0]
+	return attack?.damage ?? def?.damage
+}
 
 export const areMonstersAlive = (monsters: ActiveMonster[]): boolean => {
 	return monsters.filter((m) => m.hp.current > 0).length > 0

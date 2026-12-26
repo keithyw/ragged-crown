@@ -25,6 +25,7 @@ import {
 	initiativeRating,
 	mitigate,
 	xpShare,
+	monsterDamage,
 } from '@/utils/combat'
 import { addXp, canCast } from '@/utils/character'
 import {
@@ -513,9 +514,10 @@ export class CombatEngine {
 		if (livingMembers.length === 0) return
 		const target =
 			livingMembers[Math.floor(Math.random() * livingMembers.length)]
-		// The def's base damage ([Monsters 7]); the old flat 1d4 if it is gone.
-		const roll = useContentStore.getState().monsters.get(m.templateId)
-			?.damage ?? { count: 1, die: 4 }
+		// The def's melee damage ([Combat 34]); the old flat 1d4 if it is gone.
+		const roll = monsterDamage(
+			useContentStore.getState().monsters.get(m.templateId),
+		) ?? { count: 1, die: 4 }
 		// A helpless target takes every die at its highest ([Status 3]).
 		const helpless =
 			hasStatus(target, 'asleep') || hasStatus(target, 'unconscious')
