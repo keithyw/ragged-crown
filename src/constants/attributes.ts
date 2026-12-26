@@ -51,6 +51,8 @@ export const ATTRIBUTE_EFFECTS = {
 	strength: {
 		/** Added to a party attack's damage ([Attributes 2]). */
 		damage: SCORE_BONUS,
+		/** Added to a melee attack roll's total ([Combat 47]). */
+		toHit: SCORE_BONUS,
 	},
 	constitution: {
 		/** Added to a character's flat starting hit points ([Attributes 4]). */
@@ -59,6 +61,8 @@ export const ATTRIBUTE_EFFECTS = {
 	dexterity: {
 		/** Added to a character's defense rating ([Attributes 1]). */
 		defense: SCORE_BONUS,
+		/** Added to a shot's or a throw's attack roll ([Combat 47]). */
+		toHit: SCORE_BONUS,
 	},
 	speed: {
 		/** Added to a character's initiative, on top of the base ([Attributes 3]). */

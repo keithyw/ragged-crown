@@ -599,7 +599,13 @@ export class CombatEngine {
 		const defense = def?.defenseValue ?? 0
 		const named = weapon && qualifiedName(weapon.name, weapon.qualifiers)
 		// Hit or blocked ([Combat 43]).
-		const attackRoll = characterAttackRoll(actor, weapon?.type, skills, classes)
+		const attackRoll = characterAttackRoll(
+			actor,
+			weapon,
+			isThrow,
+			skills,
+			classes,
+		)
 		if (rollToHit(attackRoll, defense)) {
 			let damage = 0
 			for (let i = 0; i < roll.count; i++) {

@@ -100,8 +100,8 @@ export const calculateHPPercent = (
  * What one party attack deals, worked out in one place so the attack and the
  * character sheet can't disagree ([Inventory 46]): the equipped weapon's dice
  * (1d4 bare-handed, [Combat 3]), plus the weapon's quality ([Combat 13]) and
- * the character's strength ([Attributes 2]). A shot ([Combat 38]) takes the
- * ammo's quality instead of strength. A dual wielder ([Combat 27])
+ * the character's strength ([Attributes 2]). A shot ([Combat 38]) takes only
+ * the ammo's quality ([Combat 47]). A dual wielder ([Combat 27])
  * names the hand the attack is made with; each attack takes the dual wield
  * damage penalty.
  */
@@ -117,14 +117,13 @@ export const attackProfile = (
 	const quality = weapon?.qualifiers?.quality
 	const ammo = weapon?.ammo && loadedAmmo(character, defs, weapon.ammo)
 	const ammoQuality = ammo ? ammo.qualifiers?.quality : undefined
-	const bonus =
-		(quality ? QUALITY_DAMAGE_BONUS[quality] : 0) +
-		(weapon?.ammo
-			? ((ammoQuality && AMMO_QUALITY_DAMAGE_BONUS[ammoQuality]) ?? 0)
-			: tableModifier(
-					ATTRIBUTE_EFFECTS.strength.damage,
-					character.attributes.strength,
-				))
+	const bonus = weapon?.ammo
+		? ((ammoQuality && AMMO_QUALITY_DAMAGE_BONUS[ammoQuality]) ?? 0)
+		: (quality ? QUALITY_DAMAGE_BONUS[quality] : 0) +
+			tableModifier(
+				ATTRIBUTE_EFFECTS.strength.damage,
+				character.attributes.strength,
+			)
 	/** A raw dice total after the bonus and the dual wield penalty. */
 	const hit = (dice: number) => dualWieldHit(Math.max(0, dice + bonus), dual)
 	return {

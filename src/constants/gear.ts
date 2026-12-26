@@ -92,12 +92,21 @@ export const QUALITY_DAMAGE_BONUS: Record<Quality, number> = {
 }
 
 /**
- * What the ammo's quality adds to a shot, on top of the weapon's
- * ([Combat 38], DATA-MODEL.md 28). Game only.
+ * What a shot's damage takes from quality: the ammo's only, never the bow's
+ * ([Combat 47], DATA-MODEL.md 28). Game only.
  */
 export const AMMO_QUALITY_DAMAGE_BONUS: Partial<Record<Quality, number>> = {
 	shoddy: -1,
 	superior: 1,
+}
+
+/**
+ * What the weapon's quality adds to the attack roll ([Combat 47]). Shoddy and
+ * superior add nothing here: they change initiative. Game only.
+ */
+export const WEAPON_QUALITY_TO_HIT: Partial<Record<Quality, number>> = {
+	poor: -1,
+	good: 1,
 }
 
 /**
