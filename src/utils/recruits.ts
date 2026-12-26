@@ -46,6 +46,7 @@ export const npcCharacter = (
 			...(qualifiers && { qualifiers }),
 		})),
 		equipment,
+		...(npc.currency && { currency: { ...npc.currency } }),
 	}
 }
 
