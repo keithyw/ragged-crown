@@ -48,6 +48,11 @@ import { addCurrency, currencyText } from '@/utils/currency'
 import { buildPool, recoverThrown, throwOne } from '@/utils/inventory'
 import { rollLootTable } from '@/utils/loot'
 import { rollToWake, takeHit, wakeAll } from '@/utils/awaken'
+import {
+	characterAttackRoll,
+	monsterAttackRoll,
+	rollToHit,
+} from '@/utils/toHit'
 import { hasStatus, isDown, withStatus } from '@/utils/status'
 import {
 	encounterCandidates,
@@ -564,7 +569,7 @@ export class CombatEngine {
 		// Nobody left in the group: the attack is skipped silently ([Combat 20]).
 		if (!targetMonster) return
 
-		const { items } = useContentStore.getState()
+		const { items, monsters, skills, classes } = useContentStore.getState()
 		const problem = isThrow
 			? throwProblem(actor, items, targetGroup.distance, weaponSlot)
 			: shotProblem(actor, items, targetGroup.distance, weaponSlot)
@@ -590,26 +595,35 @@ export class CombatEngine {
 			)
 			return
 		}
-		let damage = 0
-		for (let i = 0; i < roll.count; i++) {
-			damage += Math.floor(Math.random() * roll.die) + 1
-		}
-		// The monster's defense value takes points off the hit ([Combat 16]).
-		const defense =
-			useContentStore.getState().monsters.get(targetMonster.templateId)
-				?.defenseValue ?? 0
-		damage = mitigate(hit(damage), defense)
-		targetMonster.hp.current = Math.max(0, targetMonster.hp.current - damage)
-		const verb = ammo ? 'shoots' : 'hits'
+		const def = monsters.get(targetMonster.templateId)
+		const defense = def?.defenseValue ?? 0
 		const named = weapon && qualifiedName(weapon.name, weapon.qualifiers)
-		store.addLog(
-			!weapon
-				? `> [${initiative}] ${actor.name} punches ${targetGroup.name} for ${damage} damage!`
-				: isThrow
-					? `> [${initiative}] ${actor.name} throws ${named} at ${targetGroup.name} for ${damage} damage!`
-					: `> [${initiative}] ${actor.name} ${verb} ${targetGroup.name} with ${named} for ${damage} damage!`,
-		)
+		// Hit or blocked ([Combat 43]).
+		const attackRoll = characterAttackRoll(actor, weapon?.type, skills, classes)
+		if (rollToHit(attackRoll, defense)) {
+			let damage = 0
+			for (let i = 0; i < roll.count; i++) {
+				damage += Math.floor(Math.random() * roll.die) + 1
+			}
+			// The monster's defense value takes points off the hit ([Combat 16]).
+			damage = mitigate(hit(damage), defense)
+			targetMonster.hp.current = Math.max(0, targetMonster.hp.current - damage)
+			const verb = ammo ? 'shoots' : 'hits'
+			store.addLog(
+				!weapon
+					? `> [${initiative}] ${actor.name} punches ${targetGroup.name} for ${damage} damage!`
+					: isThrow
+						? `> [${initiative}] ${actor.name} throws ${named} at ${targetGroup.name} for ${damage} damage!`
+						: `> [${initiative}] ${actor.name} ${verb} ${targetGroup.name} with ${named} for ${damage} damage!`,
+			)
+		} else {
+			const what = !weapon ? 'punch' : isThrow ? `thrown ${named}` : named
+			store.addLog(
+				`> [${initiative}] ${targetMonster.name} blocks ${actor.name}'s ${what}!`,
+			)
+		}
 
+		// A blocked shot or throw is used up all the same.
 		if (ammo) this.spendAmmo(actor, ammo.uid, weaponSlot)
 		if (isThrow && weapon) this.spendThrown(actor, weapon.slot)
 
@@ -684,24 +698,28 @@ export class CombatEngine {
 		const target =
 			livingMembers[Math.floor(Math.random() * livingMembers.length)]
 		// Picked by distance ([Combat 37]); nothing reaching means no attack.
-		const attack = monsterAttack(
-			useContentStore.getState().monsters.get(m.templateId),
-			distance,
-		)
+		const { items, monsters } = useContentStore.getState()
+		const def = monsters.get(m.templateId)
+		const attack = monsterAttack(def, distance)
 		if (!attack) return
 		const roll = attack.damage
 		// A helpless target takes every die at its highest ([Status 3]).
 		const helpless =
 			hasStatus(target, 'asleep') || hasStatus(target, 'unconscious')
+		const defense = defenseRating(target, items)
+		// A helpless target is always hit; a block has none of a hit's effects.
+		if (!helpless && !rollToHit(monsterAttackRoll(def?.level), defense)) {
+			store.addLog(
+				`> [${initiative}] ${target.name} blocks ${m.name}'s ${attack.name}!`,
+			)
+			return
+		}
 		let damage = 0
 		for (let i = 0; i < roll.count; i++) {
 			damage += helpless ? roll.die : Math.floor(Math.random() * roll.die) + 1
 		}
 		// The target's defense rating takes points off the hit ([Combat 16]).
-		damage = mitigate(
-			damage,
-			defenseRating(target, useContentStore.getState().items),
-		)
+		damage = mitigate(damage, defense)
 
 		store.addLog(
 			`> [${initiative}] ${m.name} hits ${target.name} with ${attack.name} for ${damage} damage!`,

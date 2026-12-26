@@ -1,6 +1,6 @@
 import type { Qualifiers, RandomRoll } from '@shared/types'
 import { ATTRIBUTE_EFFECTS } from '@/constants'
-import type { AmmoType } from '@shared/types'
+import type { AmmoType, WeaponType } from '@shared/types'
 import { sameQualifiers } from './qualifiers'
 import { tableModifier } from './stats'
 import type {
@@ -361,6 +361,8 @@ export const defenseRating = (
 export type AttackWeapon = {
 	slot: HandSlot
 	name: string
+	/** Which skills cover it ([Combat 43]). */
+	type?: WeaponType
 	damage: RandomRoll
 	qualifiers?: Qualifiers
 	/** The ammo it shoots ([Combat 38]); absent = not a shooting weapon. */
@@ -398,6 +400,7 @@ export const equippedWeapons = (
 					{
 						slot,
 						name: def.name,
+						type: def.type as WeaponType | undefined,
 						damage: def.damage,
 						qualifiers: entry?.qualifiers,
 						ammo: AMMO_FOR[def.type ?? ''],
