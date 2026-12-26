@@ -2,6 +2,8 @@ import {
 	BASE_INITIATIVE,
 	CURRENCIES,
 	DEFAULT_STARTING_POSITION,
+	DEFEND_DEFENSE_BONUS,
+	STARTER_DEFENSE_BONUS,
 } from '@/constants'
 import { inputManager } from '@/engine'
 import { useContentStore } from '@/store/useContentStore'
@@ -557,6 +559,7 @@ export class CombatEngine {
 		initiative: number,
 		weaponSlot?: HandSlot,
 		isThrow = false,
+		defenseBonus = 0,
 	): void {
 		const store = useGameStore.getState()
 		const encounter = store.encounter
@@ -596,7 +599,7 @@ export class CombatEngine {
 			return
 		}
 		const def = monsters.get(targetMonster.templateId)
-		const defense = def?.defenseValue ?? 0
+		const defense = (def?.defenseValue ?? 0) + defenseBonus
 		const named = weapon && qualifiedName(weapon.name, weapon.qualifiers)
 		// Hit or blocked ([Combat 43]).
 		const attackRoll = characterAttackRoll(
@@ -696,6 +699,7 @@ export class CombatEngine {
 		m: ActiveMonster,
 		distance: number,
 		initiative: number,
+		defenders: Set<string>,
 	): void {
 		const store = useGameStore.getState()
 		// Sleepers and the unconscious can be targeted too ([Status 3]).
@@ -712,7 +716,12 @@ export class CombatEngine {
 		// A helpless target takes every die at its highest ([Status 3]).
 		const helpless =
 			hasStatus(target, 'asleep') || hasStatus(target, 'unconscious')
-		const defense = defenseRating(target, items)
+		// A defender put to sleep or knocked out mid-round loses the bonus.
+		const defense =
+			defenseRating(target, items) +
+			// Here and not in the rating, so the sheet doesn't show it.
+			(target.classes?.length ? 0 : STARTER_DEFENSE_BONUS) +
+			(defenders.has(target.id) && !helpless ? DEFEND_DEFENSE_BONUS : 0)
 		// A helpless target is always hit; a block has none of a hit's effects.
 		if (!helpless && !rollToHit(monsterAttackRoll(def?.level), defense)) {
 			store.addLog(
@@ -967,6 +976,27 @@ export class CombatEngine {
 		const advancing = rollAdvances(store.encounter?.groups ?? [], monsterDefs)
 		const advanced = new Set<number>()
 
+		// Defending counts for the whole round ([Combat 31]), so who does it is
+		// settled before anyone acts.
+		const defenders = new Set(
+			queue.filter((a) => a.actionType === 'DEFEND').map((a) => a.actorId),
+		)
+		// A group out of melee that isn't advancing and can't reach the party.
+		const defendingGroups = new Set(
+			(store.encounter?.groups ?? []).flatMap((g, i) =>
+				!advancing.has(i) &&
+				!inMelee(g) &&
+				g.monsters.every(
+					(m) =>
+						isDown(m) ||
+						!monsterAttack(monsterDefs.get(m.templateId), g.distance),
+				)
+					? [i]
+					: [],
+			),
+		)
+		const unannounced = new Set(defendingGroups)
+
 		// One turn per queued action, so a dual wielder's two attacks each roll
 		// their own initiative with their own weapon ([Combat 27]).
 		const turns: Turn[] = [
@@ -1011,12 +1041,28 @@ export class CombatEngine {
 					advanced.add(turn.groupIndex)
 					continue
 				}
+				// Said once per group. If the party has since advanced into its
+				// reach, it attacks instead.
+				if (
+					unannounced.has(turn.groupIndex) &&
+					!monsterAttack(
+						monsterDefs.get(turn.monster.templateId),
+						group.distance,
+					)
+				) {
+					unannounced.delete(turn.groupIndex)
+					store.addLog(
+						`> [${turn.initiative}] ${group.name} takes a defensive stance!`,
+					)
+					continue
+				}
 				// A group that moved attacks with nobody this round.
 				if (!advanced.has(turn.groupIndex)) {
 					this.resolveMonsterAttack(
 						turn.monster,
 						group.distance,
 						turn.initiative,
+						defenders,
 					)
 				}
 				continue
@@ -1033,6 +1079,7 @@ export class CombatEngine {
 					turn.initiative,
 					action.weaponSlot,
 					action.actionType === 'THROW',
+					defendingGroups.has(targetIdx) ? DEFEND_DEFENSE_BONUS : 0,
 				)
 			} else if (action.actionType === 'DEFEND') {
 				store.addLog(

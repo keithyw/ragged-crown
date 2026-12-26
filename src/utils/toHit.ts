@@ -3,6 +3,7 @@ import {
 	BASE_ATTACK_DICE,
 	HIT_CHANCE_PER_LEVEL,
 	MONSTER_LEVELS_PER_ATTACK_DIE,
+	STARTER_ATTACK_BONUS,
 	UNSKILLED_ATTACK_PENALTY,
 	WEAPON_QUALITY_TO_HIT,
 } from '@/constants'
@@ -45,6 +46,7 @@ export const characterAttackRoll = (
 		dice: BASE_ATTACK_DICE + Math.max(0, ...points) + Math.max(0, ...classDice),
 		bonus:
 			(unskilled ? UNSKILLED_ATTACK_PENALTY : 0) +
+			(classes.length === 0 ? STARTER_ATTACK_BONUS : 0) +
 			tableModifier(
 				ATTRIBUTE_EFFECTS[attribute].toHit,
 				character.attributes[attribute],
