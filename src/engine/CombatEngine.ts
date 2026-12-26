@@ -25,7 +25,7 @@ import {
 	initiativeRating,
 	mitigate,
 	xpShare,
-	monsterDamage,
+	monsterAttack,
 	MELEE_DISTANCE,
 	canPartyAdvance,
 	closerBy10,
@@ -542,17 +542,24 @@ export class CombatEngine {
 		store.setEncounter({ ...encounter })
 	}
 
-	private resolveMonsterAttack(m: ActiveMonster, initiative: number): void {
+	private resolveMonsterAttack(
+		m: ActiveMonster,
+		distance: number,
+		initiative: number,
+	): void {
 		const store = useGameStore.getState()
 		// Sleepers and the unconscious can be targeted too ([Status 3]).
 		const livingMembers = store.party.filter((p) => !hasStatus(p, 'dead'))
 		if (livingMembers.length === 0) return
 		const target =
 			livingMembers[Math.floor(Math.random() * livingMembers.length)]
-		// The def's melee damage ([Combat 34]); the old flat 1d4 if it is gone.
-		const roll = monsterDamage(
+		// Picked by distance ([Combat 37]); nothing reaching means no attack.
+		const attack = monsterAttack(
 			useContentStore.getState().monsters.get(m.templateId),
-		) ?? { count: 1, die: 4 }
+			distance,
+		)
+		if (!attack) return
+		const roll = attack.damage
 		// A helpless target takes every die at its highest ([Status 3]).
 		const helpless =
 			hasStatus(target, 'asleep') || hasStatus(target, 'unconscious')
@@ -567,7 +574,7 @@ export class CombatEngine {
 		)
 
 		store.addLog(
-			`> [${initiative}] ${m.name} hits ${target.name} for ${damage} damage!`,
+			`> [${initiative}] ${m.name} hits ${target.name} with ${attack.name} for ${damage} damage!`,
 		)
 		const { character, outcome } = takeHit(target, damage)
 		store.setParty(store.party.map((p) => (p.id === target.id ? character : p)))
@@ -849,10 +856,13 @@ export class CombatEngine {
 					advanced.add(turn.groupIndex)
 					continue
 				}
-				// A group that moved attacks with nobody this round. Out of melee
-				// there is no attack yet; shooting is [Combat 37].
-				if (!advanced.has(turn.groupIndex) && inMelee(group)) {
-					this.resolveMonsterAttack(turn.monster, turn.initiative)
+				// A group that moved attacks with nobody this round.
+				if (!advanced.has(turn.groupIndex)) {
+					this.resolveMonsterAttack(
+						turn.monster,
+						group.distance,
+						turn.initiative,
+					)
 				}
 				continue
 			}

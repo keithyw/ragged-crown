@@ -18,7 +18,7 @@ import type {
 	MonsterGroup,
 	PlayerCharacter,
 } from '@/types'
-import type { MonsterDef, RandomRoll } from '@shared/types'
+import type { MonsterAttack, MonsterDef, RandomRoll } from '@shared/types'
 import { equippedWeapon, equippedWeapons, type HandSlot } from './equipment'
 import { tableModifier } from './stats'
 import { isDown } from './status'
@@ -60,16 +60,23 @@ export const rollAdvances = (
 }
 
 /**
- * The dice a monster hits with: its first melee attack ([Combat 34]), or its
- * first attack if it only shoots. Choosing by distance is [Combat 37]. A
- * monster stored before attack lists still has a single `damage`.
+ * The attack a monster makes from `distance` ([Combat 37]): in melee its first
+ * melee attack, or the first it has if it only shoots; further out, the first
+ * ranged attack that reaches. Undefined when nothing reaches. A monster stored
+ * before attack lists still has a single `damage`, and one whose def is gone
+ * hits for 1d4.
  */
-export const monsterDamage = (
+export const monsterAttack = (
 	def: (Partial<MonsterDef> & { damage?: RandomRoll }) | undefined,
-): RandomRoll | undefined => {
-	const attack =
-		def?.attacks?.find((a) => a.range === undefined) ?? def?.attacks?.[0]
-	return attack?.damage ?? def?.damage
+	distance: number,
+): MonsterAttack | undefined => {
+	const attacks = def?.attacks ?? [
+		{ name: 'Attack', damage: def?.damage ?? { count: 1, die: 4 } },
+	]
+	if (distance <= MELEE_DISTANCE) {
+		return attacks.find((a) => a.range === undefined) ?? attacks[0]
+	}
+	return attacks.find((a) => a.range !== undefined && a.range >= distance)
 }
 
 export const areMonstersAlive = (monsters: ActiveMonster[]): boolean => {
