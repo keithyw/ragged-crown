@@ -16,6 +16,7 @@ import {
 	type PlayerCharacter,
 	type PoolItem,
 	type QueuedAction,
+	type ThrownWeapon,
 } from '@/types'
 import {
 	attackProfile,
@@ -32,6 +33,9 @@ import {
 	inMelee,
 	rollAdvances,
 	shotProblem,
+	commandsByHand,
+	throwableWeapon,
+	throwProblem,
 } from '@/utils/combat'
 import { addXp, canCast } from '@/utils/character'
 import {
@@ -41,7 +45,7 @@ import {
 	type HandSlot,
 } from '@/utils/equipment'
 import { addCurrency, currencyText } from '@/utils/currency'
-import { buildPool } from '@/utils/inventory'
+import { buildPool, recoverThrown, throwOne } from '@/utils/inventory'
 import { rollLootTable } from '@/utils/loot'
 import { rollToWake, takeHit, wakeAll } from '@/utils/awaken'
 import { hasStatus, isDown, withStatus } from '@/utils/status'
@@ -68,6 +72,8 @@ export class CombatEngine {
 	private lastKiller: string | null = null
 	/** What the beaten monsters' loot tables rolled, handed out after the fight. */
 	private loot: PoolItem[] = []
+	/** What has been thrown this fight, returned on a win ([Combat 39]). */
+	private thrown: ThrownWeapon[] = []
 
 	public enterCombat(onExitCombat?: (outcome: 'won' | 'fled') => void): void {
 		if (onExitCombat) {
@@ -76,6 +82,8 @@ export class CombatEngine {
 		const store = useGameStore.getState()
 		store.setCombatPhase('INIT')
 		this.lastKiller = null
+		this.thrown = []
+		this.clearPending()
 		store.setActiveCharacter(0)
 		store.clearActionQueue()
 
@@ -177,14 +185,27 @@ export class CombatEngine {
 		const currentChar = party[activeIndex]
 		if (!currentChar) return false
 
-		if (key === 'a') {
-			const weapons = equippedWeapons(
-				currentChar,
-				useContentStore.getState().items,
-			)
-			this.pendingSlots = weapons.length === 2 ? weapons.map((w) => w.slot) : []
-			this.pendingAttacks = []
-			this.queueOrPromptTarget('ATTACK')
+		const hand = store.pendingHand ?? undefined
+		if (key === 'a' || key === 't') {
+			const actionType = key === 'a' ? 'ATTACK' : 'THROW'
+			const { items } = useContentStore.getState()
+			if (key === 't' && !throwableWeapon(currentChar, items, hand)) {
+				return false
+			}
+			// The first hand's command starts the set; the second hand's joins it.
+			if (!hand) {
+				const weapons = equippedWeapons(currentChar, items)
+				this.pendingSlots =
+					weapons.length === 2 ? weapons.map((w) => w.slot) : []
+				this.pendingAttacks = []
+			}
+			this.queueOrPromptTarget(actionType)
+			return true
+		}
+		// Only an attack or a throw for a second hand; Escape starts over.
+		if (hand) {
+			if (key !== 'escape') return false
+			this.cancelTargetSelection()
 			return true
 		}
 		// The whole party's round, so only before anyone has a command.
@@ -257,9 +278,7 @@ export class CombatEngine {
 		const store = useGameStore.getState()
 		if (key === 'Escape') {
 			store.setSubPhase('ACTION_SELECT')
-			this.pendingActionType = null
-			this.pendingSlots = []
-			this.pendingAttacks = []
+			this.clearPending()
 			store.addLog('> Target selection cancelled.')
 			return true
 		}
@@ -385,11 +404,17 @@ export class CombatEngine {
 		}
 	}
 
-	private cancelTargetSelection(): void {
-		const store = useGameStore.getState()
+	/** Drops a character's half-given command. */
+	private clearPending(): void {
 		this.pendingActionType = null
 		this.pendingSlots = []
 		this.pendingAttacks = []
+		useGameStore.getState().setPendingHand(null)
+	}
+
+	private cancelTargetSelection(): void {
+		const store = useGameStore.getState()
+		this.clearPending()
 		store.setSubPhase('ACTION_SELECT')
 		store.setSelectedTargetIndex(-1)
 		store.addLog('> Target selection cancelled.')
@@ -408,19 +433,21 @@ export class CombatEngine {
 		// A shot that can't be made is refused here, so the character can be
 		// given something else to do ([Combat 38]).
 		const group = store.encounter?.groups[targetGroupIndex ?? -1]
-		const problem =
-			actionType === 'ATTACK' && group
-				? shotProblem(
-						currentChar,
-						useContentStore.getState().items,
-						group.distance,
-						this.pendingSlots[0],
-					)
-				: undefined
+		const { items } = useContentStore.getState()
+		const problem = !group
+			? undefined
+			: actionType === 'ATTACK'
+				? shotProblem(currentChar, items, group.distance, this.pendingSlots[0])
+				: actionType === 'THROW'
+					? throwProblem(
+							currentChar,
+							items,
+							group.distance,
+							this.pendingSlots[0],
+						)
+					: undefined
 		if (problem) {
-			this.pendingActionType = null
-			this.pendingSlots = []
-			this.pendingAttacks = []
+			this.clearPending()
 			store.addLog(`> ${problem}`)
 			store.setSubPhase('ACTION_SELECT')
 			store.setSelectedTargetIndex(-1)
@@ -445,7 +472,18 @@ export class CombatEngine {
 			store.addLog(
 				`> ${currentChar.name} queued: ${actionType} (${weaponName})`,
 			)
-			this.queueOrPromptTarget(actionType)
+			const { items } = useContentStore.getState()
+			// With a thrown weapon in either hand, the next one gets its own
+			// command; otherwise it repeats the attack and only needs a target.
+			if (commandsByHand(currentChar, items)) {
+				this.pendingActionType = null
+				store.setPendingHand(this.pendingSlots[0])
+				store.setSubPhase('ACTION_SELECT')
+				store.setSelectedTargetIndex(-1)
+				this.bindPlanningInputs()
+			} else {
+				this.queueOrPromptTarget(actionType)
+			}
 			return
 		}
 
@@ -456,7 +494,7 @@ export class CombatEngine {
 		)
 
 		// Reset internal sub-state for next actor
-		this.pendingActionType = null
+		this.clearPending()
 		store.setSubPhase('ACTION_SELECT')
 		store.setSelectedTargetIndex(-1)
 
@@ -501,8 +539,7 @@ export class CombatEngine {
 
 	public resetPlanning(): void {
 		const store = useGameStore.getState()
-		this.pendingSlots = []
-		this.pendingAttacks = []
+		this.clearPending()
 		store.clearActionQueue()
 		store.setActiveCharacter(0)
 		store.addLog('> Planning phase reset.')
@@ -514,6 +551,7 @@ export class CombatEngine {
 		targetGroupIndex: number,
 		initiative: number,
 		weaponSlot?: HandSlot,
+		isThrow = false,
 	): void {
 		const store = useGameStore.getState()
 		const encounter = store.encounter
@@ -527,7 +565,9 @@ export class CombatEngine {
 		if (!targetMonster) return
 
 		const { items } = useContentStore.getState()
-		const problem = shotProblem(actor, items, targetGroup.distance, weaponSlot)
+		const problem = isThrow
+			? throwProblem(actor, items, targetGroup.distance, weaponSlot)
+			: shotProblem(actor, items, targetGroup.distance, weaponSlot)
 		if (problem) {
 			store.addLog(`> [${initiative}] ${problem}`)
 			return
@@ -536,9 +576,15 @@ export class CombatEngine {
 		// The weapon, quality and strength are worked out in one place, so the
 		// character sheet's range matches ([Inventory 46]). A dual wielder's
 		// attack names its hand ([Combat 27]).
-		const { weapon, roll, hit, ammo } = attackProfile(actor, items, weaponSlot)
-		// Anything that doesn't shoot has to be in melee; throwing is [Combat 39].
-		if (!weapon?.ammo && !inMelee(targetGroup)) {
+		const { weapon, roll, hit, ammo } = attackProfile(
+			actor,
+			items,
+			weaponSlot,
+			// Only a dual wielder's action names a hand.
+			!!weaponSlot,
+		)
+		// Anything not shot or thrown has to be in melee.
+		if (!isThrow && !weapon?.ammo && !inMelee(targetGroup)) {
 			store.addLog(
 				`> [${initiative}] ${actor.name} can't reach ${targetGroup.name}!`,
 			)
@@ -555,13 +601,17 @@ export class CombatEngine {
 		damage = mitigate(hit(damage), defense)
 		targetMonster.hp.current = Math.max(0, targetMonster.hp.current - damage)
 		const verb = ammo ? 'shoots' : 'hits'
+		const named = weapon && qualifiedName(weapon.name, weapon.qualifiers)
 		store.addLog(
-			weapon
-				? `> [${initiative}] ${actor.name} ${verb} ${targetGroup.name} with ${qualifiedName(weapon.name, weapon.qualifiers)} for ${damage} damage!`
-				: `> [${initiative}] ${actor.name} punches ${targetGroup.name} for ${damage} damage!`,
+			!weapon
+				? `> [${initiative}] ${actor.name} punches ${targetGroup.name} for ${damage} damage!`
+				: isThrow
+					? `> [${initiative}] ${actor.name} throws ${named} at ${targetGroup.name} for ${damage} damage!`
+					: `> [${initiative}] ${actor.name} ${verb} ${targetGroup.name} with ${named} for ${damage} damage!`,
 		)
 
 		if (ammo) this.spendAmmo(actor, ammo.uid, weaponSlot)
+		if (isThrow && weapon) this.spendThrown(actor, weapon.slot)
 
 		if (targetMonster.hp.current <= 0) {
 			targetMonster.statuses = withStatus(targetMonster.statuses ?? [], 'dead')
@@ -591,6 +641,35 @@ export class CombatEngine {
 			slot,
 		)
 		if (problem) store.addLog(`> ${problem}`)
+	}
+
+	/** One thrown weapon gone from the hand's pile ([Combat 39]). */
+	private spendThrown(actor: PlayerCharacter, slot: HandSlot): void {
+		const store = useGameStore.getState()
+		const result = throwOne(actor, slot)
+		if (!result) return
+		this.thrown.push(result.thrown)
+		store.setParty(
+			store.party.map((p) => (p.id === actor.id ? result.character : p)),
+		)
+		// Says so as the last one leaves.
+		if (!result.character.equipment?.[slot]) {
+			const def = useContentStore.getState().items.get(result.thrown.itemId)
+			store.addLog(`> ${actor.name} has no ${def?.name ?? 'weapon'} left`)
+		}
+	}
+
+	/** The fight is won: everything thrown goes back to who threw it. */
+	private recoverThrownWeapons(): void {
+		if (this.thrown.length === 0) return
+		const store = useGameStore.getState()
+		store.setParty(
+			store.party.map((p) =>
+				this.thrown.filter((t) => t.actorId === p.id).reduce(recoverThrown, p),
+			),
+		)
+		this.thrown = []
+		store.addLog('> The party recovers what it threw.')
 	}
 
 	private resolveMonsterAttack(
@@ -647,6 +726,7 @@ export class CombatEngine {
 		store.setCombatPhase('POST_COMBAT')
 		store.addLog('> Victory! All enemies are dead.')
 		this.wakeSleepers()
+		this.recoverThrownWeapons()
 		this.grantXp()
 		this.grantCurrency()
 		this.loot = this.rollMonsterLoot()
@@ -921,13 +1001,14 @@ export class CombatEngine {
 			if (!actor || isDown(actor)) continue // Skip if downed
 			const action = turn.action
 
-			if (action.actionType === 'ATTACK') {
+			if (action.actionType === 'ATTACK' || action.actionType === 'THROW') {
 				const targetIdx = action.target?.index ?? 0
 				this.resolvePartyAttack(
 					actor,
 					targetIdx,
 					turn.initiative,
 					action.weaponSlot,
+					action.actionType === 'THROW',
 				)
 			} else if (action.actionType === 'DEFEND') {
 				store.addLog(
@@ -993,6 +1074,8 @@ export class CombatEngine {
 		store.setEncounter(null)
 		store.setScreen('WORLD_MAP')
 		this.wakeSleepers()
+		// What was thrown stays behind ([Combat 39]).
+		this.thrown = []
 		store.addLog('> You fled from combat!')
 		this.onExitCombat?.('fled')
 	}

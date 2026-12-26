@@ -366,12 +366,13 @@ export type AttackWeapon = {
 	/** The ammo it shoots ([Combat 38]); absent = not a shooting weapon. */
 	ammo?: AmmoType
 	range?: number
+	isThrown?: boolean
 }
 
 /**
  * Every weapon a character holds, `hand1` first ([Combat 27]). Two means dual
- * wielding: one attack per weapon ([Combat 20]). Thrown weapons are treated as
- * plain ones ([Combat 39]). Empty when the hands are (bare hands).
+ * wielding: one attack per weapon ([Combat 20]). Empty when the hands are (bare
+ * hands).
  */
 export const equippedWeapons = (
 	character: PlayerCharacter,
@@ -383,6 +384,7 @@ export const equippedWeapons = (
 			damage?: RandomRoll
 			type?: string
 			range?: number
+			isThrown?: boolean
 			ammoType?: AmmoType
 		}
 	>,
@@ -400,6 +402,7 @@ export const equippedWeapons = (
 						qualifiers: entry?.qualifiers,
 						ammo: AMMO_FOR[def.type ?? ''],
 						range: def.range,
+						isThrown: def.isThrown,
 					},
 				]
 			: []

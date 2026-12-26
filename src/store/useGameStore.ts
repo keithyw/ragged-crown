@@ -90,6 +90,8 @@ interface GameState {
 	selectedCharId: string
 	selectedTargetIndex: number
 	subPhase: PlanningSubPhase
+	/** The second hand still waiting for its command ([Combat 39]). */
+	pendingHand: 'hand1' | 'hand2' | null
 	/** Mutable copy of `currentZone.placements`; the zone itself is never changed. */
 	runtimePlacements: Partial<Record<CellKey, Placement[]>>
 	/** Runtime placements of the zones left behind, by zone `_id`, so changes last the session. */
@@ -158,6 +160,7 @@ interface GameState {
 	setSavePrompt: (prompt: SavePrompt | null) => void
 	setGameOptionsOpen: (isOpen: boolean) => void
 	setSubPhase: (phase: PlanningSubPhase) => void
+	setPendingHand: (hand: 'hand1' | 'hand2' | null) => void
 	setPlayerPosition: (position: Position) => void
 	setScreen: (screen: GameScreen) => void
 	setSelectedTargetIndex: (index: number) => void
@@ -214,6 +217,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	isCommandsOpen: false,
 	selectedCharId: 'char-1',
 	subPhase: 'ACTION_SELECT',
+	pendingHand: null,
 	selectedTargetIndex: 0,
 	runtimePlacements: {},
 	zoneRuntimes: {},
@@ -334,6 +338,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setScreen: (screen) => set({ currentScreen: screen }),
 	setSelectedTargetIndex: (index) => set({ selectedTargetIndex: index }),
 	setSubPhase: (phase) => set({ subPhase: phase }),
+	setPendingHand: (hand) => set({ pendingHand: hand }),
 	setCurrentZone: (zone) =>
 		set((state) => {
 			// Keep the zone being left, and bring back this one's if it was visited.

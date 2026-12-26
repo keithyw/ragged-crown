@@ -1,4 +1,5 @@
 // src/types/combat.ts
+import type { Qualifiers } from '@shared/types'
 import type { CharacterCurrency } from './player'
 
 export type CombatPhase =
@@ -11,7 +12,8 @@ export type CombatPhase =
 export type PlanningSubPhase =
 	'ACTION_SELECT' | 'TARGET_SELECT' | 'SPELL_SELECT'
 
-export type CombatActionType = 'ATTACK' | 'DEFEND' | 'CAST_SPELL' | 'ADVANCE'
+export type CombatActionType =
+	'ATTACK' | 'THROW' | 'DEFEND' | 'CAST_SPELL' | 'ADVANCE'
 
 export interface SelectedTarget {
 	type: 'MONSTER_GROUP' | 'PARTY_MEMBER'
@@ -25,6 +27,18 @@ export interface QueuedAction {
 	spellId?: string
 	/** A dual wielder's attack names its hand ([Combat 27]); absent otherwise. */
 	weaponSlot?: 'hand1' | 'hand2'
+}
+
+/** One weapon thrown in a fight, given back if it is won ([Combat 39]). */
+export interface ThrownWeapon {
+	actorId: string
+	/** The entry it was thrown from. */
+	uid: string
+	itemId: string
+	qualifiers?: Qualifiers
+	/** It came from a pile (a def with a `maxQuantity`). */
+	piles: boolean
+	slot: 'hand1' | 'hand2'
 }
 
 /**

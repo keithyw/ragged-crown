@@ -1,5 +1,10 @@
 import type { CarriedDef, ItemDef, Qualifiers } from '@shared/types'
-import type { InventoryEntry, PlayerCharacter, PoolItem } from '@/types'
+import type {
+	InventoryEntry,
+	PlayerCharacter,
+	PoolItem,
+	ThrownWeapon,
+} from '@/types'
 import { addCurrency, currencyOf } from './currency'
 import { pruneEquipment } from './equipment'
 import { sameQualifiers } from './qualifiers'
@@ -134,6 +139,72 @@ export const removeFromInventory = (
 		...character,
 		inventory: (character.inventory ?? []).filter((e) => e.uid !== uid),
 	})
+
+/**
+ * One thrown weapon gone from the pile in this hand ([Combat 39]). The last one
+ * takes the entry and its equipped mark with it.
+ */
+export const throwOne = (
+	character: PlayerCharacter,
+	slot: ThrownWeapon['slot'],
+): { character: PlayerCharacter; thrown: ThrownWeapon } | null => {
+	const inventory = character.inventory ?? []
+	const entry = inventory.find((e) => e.uid === character.equipment?.[slot])
+	if (!entry) return null
+	const left = (entry.quantity ?? 1) - 1
+	return {
+		character:
+			left > 0
+				? {
+						...character,
+						inventory: inventory.map((e) =>
+							e === entry ? { ...e, quantity: left } : e,
+						),
+					}
+				: removeFromInventory(character, entry.uid),
+		thrown: {
+			actorId: character.id,
+			uid: entry.uid,
+			itemId: entry.itemId,
+			...(entry.qualifiers && { qualifiers: entry.qualifiers }),
+			piles: entry.quantity !== undefined,
+			slot,
+		},
+	}
+}
+
+/**
+ * A thrown weapon picked up again. It rejoins its pile; a pile that was used up
+ * comes back as it was, in the hand if that is still empty. No weight check: it
+ * was carried before the fight.
+ */
+export const recoverThrown = (
+	character: PlayerCharacter,
+	{ uid, itemId, qualifiers, piles, slot }: ThrownWeapon,
+): PlayerCharacter => {
+	const inventory = character.inventory ?? []
+	if (inventory.some((e) => e.uid === uid)) {
+		return {
+			...character,
+			inventory: inventory.map((e) =>
+				e.uid === uid ? { ...e, quantity: (e.quantity ?? 1) + 1 } : e,
+			),
+		}
+	}
+	const entry: InventoryEntry = {
+		uid,
+		itemId,
+		...(piles && { quantity: 1 }),
+		...(qualifiers && { qualifiers }),
+	}
+	return {
+		...character,
+		inventory: [...inventory, entry],
+		equipment: character.equipment?.[slot]
+			? character.equipment
+			: { ...character.equipment, [slot]: uid },
+	}
+}
 
 /**
  * Takes up to `quantity` of a def out of a character's piles, in order, and

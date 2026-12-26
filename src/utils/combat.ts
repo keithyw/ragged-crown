@@ -109,9 +109,10 @@ export const attackProfile = (
 	character: PlayerCharacter,
 	defs: Parameters<typeof equippedWeapon>[1],
 	slot?: HandSlot,
+	/** Passed by combat: the other hand may have thrown its last one. */
+	dual = isDualWielding(character, defs),
 ) => {
 	const weapon = equippedWeapon(character, defs, slot)
-	const dual = isDualWielding(character, defs)
 	const roll = weapon?.damage ?? { count: 1, die: 4 }
 	const quality = weapon?.qualifiers?.quality
 	const ammo = weapon?.ammo && loadedAmmo(character, defs, weapon.ammo)
@@ -157,6 +158,42 @@ export const shotProblem = (
 	const name = AMMO_NAMES[weapon.ammo]
 	if (!ammo) return `${character.name} has no ${name} equipped!`
 	if (ammo.quantity === 0) return `${character.name} ran out of ${name}`
+	if (distance > (weapon.range ?? MELEE_DISTANCE)) {
+		return `${distance}' is out of range for ${character.name}'s ${weapon.name}!`
+	}
+}
+
+/** The weapon in this hand, or the one held, if it can be thrown ([Combat 39]). */
+export const throwableWeapon = (
+	character: PlayerCharacter,
+	defs: Parameters<typeof equippedWeapons>[1],
+	slot?: HandSlot,
+) => {
+	const weapon = equippedWeapon(character, defs, slot)
+	return weapon?.isThrown ? weapon : undefined
+}
+
+/**
+ * Whether each hand is commanded on its own ([Combat 39]): two weapons, at
+ * least one of them thrown, so a throw and a melee attack can be mixed.
+ */
+export const commandsByHand = (
+	character: PlayerCharacter,
+	defs: Parameters<typeof equippedWeapons>[1],
+): boolean => {
+	const weapons = equippedWeapons(character, defs)
+	return weapons.length === 2 && weapons.some((w) => w.isThrown)
+}
+
+/** Why a throw can't reach a group this far off. Undefined when it can. */
+export const throwProblem = (
+	character: PlayerCharacter,
+	defs: Parameters<typeof equippedWeapon>[1],
+	distance: number,
+	slot?: HandSlot,
+): string | undefined => {
+	const weapon = throwableWeapon(character, defs, slot)
+	if (!weapon) return `${character.name} has nothing to throw!`
 	if (distance > (weapon.range ?? MELEE_DISTANCE)) {
 		return `${distance}' is out of range for ${character.name}'s ${weapon.name}!`
 	}

@@ -2,7 +2,15 @@ import { TEXT } from '@/constants'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
 import type { CombatPhase, PlayerCharacter } from '@/types'
-import { canCast, canPartyAdvance, classNames, cn } from '@/utils'
+import {
+	canCast,
+	canPartyAdvance,
+	classNames,
+	cn,
+	commandsByHand,
+	equippedWeapon,
+	throwableWeapon,
+} from '@/utils'
 
 interface EncounterActionsSectionProps {
 	activeCharacter: number | 0
@@ -25,6 +33,13 @@ export const EncounterActionsSection = ({
 }: EncounterActionsSectionProps) => {
 	const currentCharacter = party ? party[activeCharacter] : null
 	const classes = useContentStore((state) => state.classes)
+	const items = useContentStore((state) => state.items)
+	const pendingHand = useGameStore((state) => state.pendingHand) ?? undefined
+	// The weapon this command is for, when each hand gets its own.
+	const handWeapon =
+		currentCharacter && commandsByHand(currentCharacter, items)
+			? equippedWeapon(currentCharacter, items, pendingHand)
+			: undefined
 	const encounter = useGameStore((state) => state.encounter)
 	const subPhase = useGameStore((state) => state.subPhase)
 	const hasActions = useGameStore((state) => state.actionQueue.length > 0)
@@ -56,7 +71,8 @@ export const EncounterActionsSection = ({
 							<div className='flex items-center justify-between text-xs'>
 								<span className='font-bold text-amber-400'>
 									Command for #{currentCharacter.order} {currentCharacter.name}{' '}
-									({classNames(classes, currentCharacter)}):
+									({classNames(classes, currentCharacter)})
+									{handWeapon && ` - ${handWeapon.name}`}:
 								</span>
 								<span className='ml-2 text-[10px] text-slate-500'>
 									Member {activeCharacter + 1} of {party?.length}
@@ -69,27 +85,39 @@ export const EncounterActionsSection = ({
 								>
 									[A] Attack
 								</button>
-								<button
-									onClick={() => handleAction('d')}
-									className='rounded border border-slate-700 bg-slate-800 px-3 py-1 text-slate-200 hover:bg-slate-700'
-								>
-									[D] Defend
-								</button>
-								{!hasActions && canPartyAdvance(encounter) && (
+								{throwableWeapon(currentCharacter, items, pendingHand) && (
 									<button
-										onClick={() => handleAction('v')}
-										className='rounded border border-slate-700 bg-slate-800 px-3 py-1 text-slate-200 hover:bg-slate-700'
+										onClick={() => handleAction('t')}
+										className='rounded bg-amber-600 px-3 py-1 font-bold text-slate-950 hover:bg-amber-500'
 									>
-										[V] Party Advances
+										[T] Throw
 									</button>
 								)}
-								{canCast(classes, currentCharacter) && (
-									<button
-										onClick={() => handleAction('c')}
-										className='rounded bg-cyan-700 px-3 py-1 font-bold text-slate-100 hover:bg-cyan-600'
-									>
-										[C] Cast Spell
-									</button>
+								{!pendingHand && (
+									<>
+										<button
+											onClick={() => handleAction('d')}
+											className='rounded border border-slate-700 bg-slate-800 px-3 py-1 text-slate-200 hover:bg-slate-700'
+										>
+											[D] Defend
+										</button>
+										{!hasActions && canPartyAdvance(encounter) && (
+											<button
+												onClick={() => handleAction('v')}
+												className='rounded border border-slate-700 bg-slate-800 px-3 py-1 text-slate-200 hover:bg-slate-700'
+											>
+												[V] Party Advances
+											</button>
+										)}
+										{canCast(classes, currentCharacter) && (
+											<button
+												onClick={() => handleAction('c')}
+												className='rounded bg-cyan-700 px-3 py-1 font-bold text-slate-100 hover:bg-cyan-600'
+											>
+												[C] Cast Spell
+											</button>
+										)}
+									</>
 								)}
 							</div>
 						</div>
