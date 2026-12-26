@@ -363,16 +363,29 @@ export type AttackWeapon = {
 	name: string
 	damage: RandomRoll
 	qualifiers?: Qualifiers
+	/** The ammo it shoots ([Combat 38]); absent = not a shooting weapon. */
+	ammo?: AmmoType
+	range?: number
 }
 
 /**
  * Every weapon a character holds, `hand1` first ([Combat 27]). Two means dual
- * wielding: one attack per weapon ([Combat 20]). Missile and thrown weapons
- * are treated as plain ones. Empty when the hands are (bare hands).
+ * wielding: one attack per weapon ([Combat 20]). Thrown weapons are treated as
+ * plain ones ([Combat 39]). Empty when the hands are (bare hands).
  */
 export const equippedWeapons = (
 	character: PlayerCharacter,
-	defs: Map<string, { kind: string; name: string; damage?: RandomRoll }>,
+	defs: Map<
+		string,
+		{
+			kind: string
+			name: string
+			damage?: RandomRoll
+			type?: string
+			range?: number
+			ammoType?: AmmoType
+		}
+	>,
 ): AttackWeapon[] =>
 	HAND_SLOTS.flatMap((slot) => {
 		const uid = character.equipment?.[slot]
@@ -385,6 +398,8 @@ export const equippedWeapons = (
 						name: def.name,
 						damage: def.damage,
 						qualifiers: entry?.qualifiers,
+						ammo: AMMO_FOR[def.type ?? ''],
+						range: def.range,
 					},
 				]
 			: []
@@ -402,6 +417,20 @@ export const equippedWeapon = (
 ): AttackWeapon | undefined => {
 	const weapons = equippedWeapons(character, defs)
 	return slot ? weapons.find((w) => w.slot === slot) : weapons[0]
+}
+
+/** The equipped quiver or pouch, if it holds this ammo. It may be empty. */
+export const loadedAmmo = (
+	character: PlayerCharacter,
+	defs: Map<string, { ammoType?: AmmoType }>,
+	ammoType: AmmoType,
+): InventoryEntry | undefined => {
+	const entry = character.inventory?.find(
+		(e) => e.uid === character.equipment?.ammo,
+	)
+	return entry && defs.get(entry.itemId)?.ammoType === ammoType
+		? entry
+		: undefined
 }
 
 /**

@@ -92,6 +92,15 @@ export const QUALITY_DAMAGE_BONUS: Record<Quality, number> = {
 }
 
 /**
+ * What the ammo's quality adds to a shot, on top of the weapon's
+ * ([Combat 38], DATA-MODEL.md 28). Game only.
+ */
+export const AMMO_QUALITY_DAMAGE_BONUS: Partial<Record<Quality, number>> = {
+	shoddy: -1,
+	superior: 1,
+}
+
+/**
  * What the equipped weapon's quality adds to a character's initiative
  * ([Combat 17]): Shoddy -1, Superior +1, nothing for the rest. Game only.
  */

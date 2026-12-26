@@ -31,6 +31,7 @@ import {
 	closerBy10,
 	inMelee,
 	rollAdvances,
+	shotProblem,
 } from '@/utils/combat'
 import { addXp, canCast } from '@/utils/character'
 import {
@@ -404,6 +405,29 @@ export class CombatEngine {
 		const currentChar = party[store.activeCharacter]
 		if (!currentChar) return
 
+		// A shot that can't be made is refused here, so the character can be
+		// given something else to do ([Combat 38]).
+		const group = store.encounter?.groups[targetGroupIndex ?? -1]
+		const problem =
+			actionType === 'ATTACK' && group
+				? shotProblem(
+						currentChar,
+						useContentStore.getState().items,
+						group.distance,
+						this.pendingSlots[0],
+					)
+				: undefined
+		if (problem) {
+			this.pendingActionType = null
+			this.pendingSlots = []
+			this.pendingAttacks = []
+			store.addLog(`> ${problem}`)
+			store.setSubPhase('ACTION_SELECT')
+			store.setSelectedTargetIndex(-1)
+			this.bindPlanningInputs()
+			return
+		}
+
 		const weaponName = this.pendingSlots[0] && this.pendingWeaponName()
 		const weaponSlot = this.pendingSlots.shift()
 		const action: QueuedAction = {
@@ -502,22 +526,24 @@ export class CombatEngine {
 		// Nobody left in the group: the attack is skipped silently ([Combat 20]).
 		if (!targetMonster) return
 
-		// Every attack is melee for now; shooting is [Combat 38].
-		if (!inMelee(targetGroup)) {
-			store.addLog(
-				`> [${initiative}] ${actor.name} can't reach ${targetGroup.name}!`,
-			)
+		const { items } = useContentStore.getState()
+		const problem = shotProblem(actor, items, targetGroup.distance, weaponSlot)
+		if (problem) {
+			store.addLog(`> [${initiative}] ${problem}`)
 			return
 		}
 
 		// The weapon, quality and strength are worked out in one place, so the
 		// character sheet's range matches ([Inventory 46]). A dual wielder's
 		// attack names its hand ([Combat 27]).
-		const { weapon, roll, hit } = attackProfile(
-			actor,
-			useContentStore.getState().items,
-			weaponSlot,
-		)
+		const { weapon, roll, hit, ammo } = attackProfile(actor, items, weaponSlot)
+		// Anything that doesn't shoot has to be in melee; throwing is [Combat 39].
+		if (!weapon?.ammo && !inMelee(targetGroup)) {
+			store.addLog(
+				`> [${initiative}] ${actor.name} can't reach ${targetGroup.name}!`,
+			)
+			return
+		}
 		let damage = 0
 		for (let i = 0; i < roll.count; i++) {
 			damage += Math.floor(Math.random() * roll.die) + 1
@@ -528,11 +554,14 @@ export class CombatEngine {
 				?.defenseValue ?? 0
 		damage = mitigate(hit(damage), defense)
 		targetMonster.hp.current = Math.max(0, targetMonster.hp.current - damage)
+		const verb = ammo ? 'shoots' : 'hits'
 		store.addLog(
 			weapon
-				? `> [${initiative}] ${actor.name} hits ${targetGroup.name} with ${qualifiedName(weapon.name, weapon.qualifiers)} for ${damage} damage!`
+				? `> [${initiative}] ${actor.name} ${verb} ${targetGroup.name} with ${qualifiedName(weapon.name, weapon.qualifiers)} for ${damage} damage!`
 				: `> [${initiative}] ${actor.name} punches ${targetGroup.name} for ${damage} damage!`,
 		)
+
+		if (ammo) this.spendAmmo(actor, ammo.uid, weaponSlot)
 
 		if (targetMonster.hp.current <= 0) {
 			targetMonster.statuses = withStatus(targetMonster.statuses ?? [], 'dead')
@@ -540,6 +569,28 @@ export class CombatEngine {
 		}
 
 		store.setEncounter({ ...encounter })
+	}
+
+	/** One arrow, bolt or stone gone. The empty quiver stays ([Combat 38]). */
+	private spendAmmo(
+		actor: PlayerCharacter,
+		uid: string,
+		slot?: HandSlot,
+	): void {
+		const store = useGameStore.getState()
+		const inventory = (actor.inventory ?? []).map((e) =>
+			e.uid === uid ? { ...e, quantity: (e.quantity ?? 1) - 1 } : e,
+		)
+		const spent = { ...actor, inventory }
+		store.setParty(store.party.map((p) => (p.id === actor.id ? spent : p)))
+		// Says so as the last one leaves.
+		const problem = shotProblem(
+			spent,
+			useContentStore.getState().items,
+			0,
+			slot,
+		)
+		if (problem) store.addLog(`> ${problem}`)
 	}
 
 	private resolveMonsterAttack(

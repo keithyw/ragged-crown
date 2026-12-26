@@ -1,4 +1,5 @@
 import {
+	AMMO_QUALITY_DAMAGE_BONUS,
 	ARMOR_MATERIAL_INITIATIVE,
 	ARMOR_QUALITY_INITIATIVE,
 	ATTRIBUTE_EFFECTS,
@@ -19,7 +20,12 @@ import type {
 	PlayerCharacter,
 } from '@/types'
 import type { MonsterAttack, MonsterDef, RandomRoll } from '@shared/types'
-import { equippedWeapon, equippedWeapons, type HandSlot } from './equipment'
+import {
+	equippedWeapon,
+	equippedWeapons,
+	loadedAmmo,
+	type HandSlot,
+} from './equipment'
 import { tableModifier } from './stats'
 import { isDown } from './status'
 
@@ -94,7 +100,8 @@ export const calculateHPPercent = (
  * What one party attack deals, worked out in one place so the attack and the
  * character sheet can't disagree ([Inventory 46]): the equipped weapon's dice
  * (1d4 bare-handed, [Combat 3]), plus the weapon's quality ([Combat 13]) and
- * the character's strength ([Attributes 2]). A dual wielder ([Combat 27])
+ * the character's strength ([Attributes 2]). A shot ([Combat 38]) takes the
+ * ammo's quality instead of strength. A dual wielder ([Combat 27])
  * names the hand the attack is made with; each attack takes the dual wield
  * damage penalty.
  */
@@ -107,21 +114,51 @@ export const attackProfile = (
 	const dual = isDualWielding(character, defs)
 	const roll = weapon?.damage ?? { count: 1, die: 4 }
 	const quality = weapon?.qualifiers?.quality
+	const ammo = weapon?.ammo && loadedAmmo(character, defs, weapon.ammo)
+	const ammoQuality = ammo ? ammo.qualifiers?.quality : undefined
 	const bonus =
 		(quality ? QUALITY_DAMAGE_BONUS[quality] : 0) +
-		tableModifier(
-			ATTRIBUTE_EFFECTS.strength.damage,
-			character.attributes.strength,
-		)
+		(weapon?.ammo
+			? ((ammoQuality && AMMO_QUALITY_DAMAGE_BONUS[ammoQuality]) ?? 0)
+			: tableModifier(
+					ATTRIBUTE_EFFECTS.strength.damage,
+					character.attributes.strength,
+				))
 	/** A raw dice total after the bonus and the dual wield penalty. */
 	const hit = (dice: number) => dualWieldHit(Math.max(0, dice + bonus), dual)
 	return {
 		weapon,
 		roll,
 		hit,
+		/** The quiver or pouch this shot comes from, if it is one. */
+		ammo: ammo || undefined,
 		/** The lowest and highest an attack can deal, before defense. */
 		min: hit(roll.count),
 		max: hit(roll.count * roll.die),
+	}
+}
+
+const AMMO_NAMES = { arrow: 'arrows', bolt: 'bolts', stone: 'stones' }
+
+/**
+ * Why a shot can't be made at a group this far off ([Combat 38]): no matching
+ * ammo equipped, an empty quiver, or out of range. Undefined when it can, and
+ * for any weapon that doesn't shoot.
+ */
+export const shotProblem = (
+	character: PlayerCharacter,
+	defs: Parameters<typeof equippedWeapon>[1],
+	distance: number,
+	slot?: HandSlot,
+): string | undefined => {
+	const weapon = equippedWeapon(character, defs, slot)
+	if (!weapon?.ammo) return
+	const ammo = loadedAmmo(character, defs, weapon.ammo)
+	const name = AMMO_NAMES[weapon.ammo]
+	if (!ammo) return `${character.name} has no ${name} equipped!`
+	if (ammo.quantity === 0) return `${character.name} ran out of ${name}`
+	if (distance > (weapon.range ?? MELEE_DISTANCE)) {
+		return `${distance}' is out of range for ${character.name}'s ${weapon.name}!`
 	}
 }
 
