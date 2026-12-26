@@ -15,9 +15,11 @@ import {
 	addCurrency,
 	addToInventory,
 	bronzeOf,
+	completeQualifiers,
 	dayOf,
 	fitsInInventory,
 	gatherCurrency,
+	openRecruits,
 	pay,
 	removeFromInventory,
 	REST_MINUTES,
@@ -361,27 +363,68 @@ class TradeEngine {
 		return { ok: true }
 	}
 
-	/** Created characters who never joined this game: not in the party or at any inn. */
-	public newcomers(): PlayerCharacter[] {
+	/** Everyone who has joined this game: in the party or waiting at any inn. */
+	private joinedIds(): Set<string> {
 		const { party, innRosters } = useGameStore.getState()
-		const joined = new Set(
+		return new Set(
 			[...party, ...Object.values(innRosters).flat()].map((c) => c.id),
 		)
+	}
+
+	/** Created characters who never joined this game. */
+	public newcomers(): PlayerCharacter[] {
+		const joined = this.joinedIds()
 		return useCharacterCreationStore
 			.getState()
 			.createdCharacters.filter((c) => !joined.has(c.id))
 	}
 
+	/** The NPCs this innkeeper offers now ([NPCs 4]). */
+	public recruits(uid: string): PlayerCharacter[] {
+		const content = useContentStore.getState()
+		return openRecruits(
+			placementByUid(uid)?.recruits ?? [],
+			useGameStore.getState().globalFlags,
+			this.joinedIds(),
+			content.npcs,
+			content.items,
+		)
+	}
+
+	/** A recruit's blank quality and material, rolled as they join. */
+	private outfitted(recruit: PlayerCharacter): PlayerCharacter {
+		const { items } = useContentStore.getState()
+		const config = zoneLoaderService.configFor(
+			useGameStore.getState().currentZone,
+		)
+		return {
+			...recruit,
+			inventory: recruit.inventory?.map((e) => {
+				const qualifiers = completeQualifiers(
+					items.get(e.itemId),
+					e.qualifiers,
+					config,
+				)
+				return qualifiers ? { ...e, qualifiers } : e
+			}),
+		}
+	}
+
 	/**
-	 * Someone waiting at this inn, or a newcomer, joins the party if there is
-	 * room. A newcomer joins as a copy: play never changes the created one.
+	 * Someone waiting at this inn, a newcomer or a recruit joins the party if
+	 * there is room. A newcomer joins as a copy: play never changes the created
+	 * one.
 	 */
 	public joinParty(characterId: string): TradeResult {
 		const game = useGameStore.getState()
 		const uid = game.inn?.uid
+		const recruit = uid
+			? this.recruits(uid).find((c) => c.id === characterId)
+			: undefined
 		const member = uid
 			? (this.waiting(uid).find((c) => c.id === characterId) ??
-				structuredClone(this.newcomers().find((c) => c.id === characterId)))
+				structuredClone(this.newcomers().find((c) => c.id === characterId)) ??
+				recruit)
 			: undefined
 		if (!uid || !member) return { problem: 'They are not waiting here.' }
 		if (game.party.length >= partyLimit(game.globalFlags)) {
@@ -391,7 +434,8 @@ class TradeEngine {
 			uid,
 			this.waiting(uid).filter((c) => c.id !== characterId),
 		)
-		game.setParty(numbered([...game.party, member]))
+		const joining = member === recruit ? this.outfitted(member) : member
+		game.setParty(numbered([...game.party, joining]))
 		return { ok: true }
 	}
 

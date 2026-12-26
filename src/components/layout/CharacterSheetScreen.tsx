@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
 import { GiveCurrencyMenu } from '@/components/inventory/GiveCurrencyMenu'
 import { InventoryPanel } from '@/components/inventory/InventoryPanel'
-import { inputManager, getCharacterEngine, getGameEngine } from '@/engine'
+import {
+	inputManager,
+	getCharacterEngine,
+	getGameEngine,
+	tradeEngine,
+} from '@/engine'
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
 import { useContentStore } from '@/store/useContentStore'
 import { CharacterAbilities } from '@/components/party/CharacterAbilities'
@@ -66,15 +71,22 @@ export const CharacterSheetScreen = () => {
 	const waiting = useGameStore((state) =>
 		state.inn ? state.innRosters[state.inn.uid] : undefined,
 	)
+	const inn = useGameStore((state) => state.inn)
 
 	// The guild shows the pool of created characters; in the game the sheet
 	// shows the live party, which is the saved game's copy. An inn also shows
-	// those waiting there and the created characters who never joined.
+	// those waiting there, the created characters who never joined and the
+	// innkeeper's recruits.
 	const character = (
 		context === 'WORLD'
 			? party
 			: context === 'INN'
-				? [...party, ...(waiting ?? []), ...createdCharacters]
+				? [
+						...party,
+						...(waiting ?? []),
+						...createdCharacters,
+						...(inn ? tradeEngine.recruits(inn.uid) : []),
+					]
 				: createdCharacters
 	).find((c) => c.id === inspectedId)
 	const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)

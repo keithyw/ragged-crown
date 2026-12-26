@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { inputManager, tradeEngine } from '@/engine'
 import { RosterListPanel } from '@/components/partyRoster/RosterListPanel'
 import { getGameEngine } from '@/engine'
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
 import { useGameStore } from '@/store/useGameStore'
-import type { PlayerCharacter } from '@/types'
 import { partyLimit } from '@/utils/character'
 
 type ActivePanel = 'custom' | 'npc'
@@ -14,9 +13,6 @@ export const PartyRosterScreen = () => {
 	const customCharacters = useCharacterCreationStore(
 		(state) => state.createdCharacters,
 	)
-
-	// Mock empty NPC array for now (ready for future hook-in)
-	const recruitableNPCs = useMemo<PlayerCharacter[]>(() => [], [])
 
 	// At an inn ([Merchants 10]) the roster is the party, those waiting here and
 	// the created characters who never joined this game.
@@ -35,9 +31,17 @@ export const PartyRosterScreen = () => {
 		: []
 	// The order on arrival, so a row doesn't move when it is toggled.
 	const [innOrder] = useState(() => atInn.map((c) => c.id))
+	// A recruit who joins during the visit goes to the end of the list.
+	const recruited = party
+		.map((c) => c.id)
+		.filter((id) => !innOrder.includes(id))
 	const members = inn
-		? innOrder.flatMap((id) => atInn.find((c) => c.id === id) ?? [])
+		? [...innOrder, ...recruited].flatMap(
+				(id) => atInn.find((c) => c.id === id) ?? [],
+			)
 		: customCharacters
+	// Who the innkeeper offers ([NPCs 4]); nobody away from an inn.
+	const recruitableNPCs = inn ? tradeEngine.recruits(inn.uid) : []
 
 	// Who is in the party
 	const activePartyIds = new Set(party.map((c) => c.id))
@@ -46,7 +50,9 @@ export const PartyRosterScreen = () => {
 	// Focus & Selection Navigation
 	const [activePanel, setActivePanel] = useState<ActivePanel>('custom')
 	const [customIndex, setCustomIndex] = useState(0)
-	const [npcIndex, setNpcIndex] = useState(0)
+	const [npcCursor, setNpcIndex] = useState(0)
+	// The list shrinks as recruits join.
+	const npcIndex = Math.min(npcCursor, Math.max(0, recruitableNPCs.length - 1))
 
 	const currentList = activePanel === 'custom' ? members : recruitableNPCs
 	const currentIndex = activePanel === 'custom' ? customIndex : npcIndex
@@ -158,7 +164,7 @@ export const PartyRosterScreen = () => {
 					}}
 				/>
 
-				{/* Recruitable NPCs Panel (Empty state) */}
+				{/* Recruitable NPCs Panel */}
 				<RosterListPanel
 					title='Recruitable Mercenaries (NPCs)'
 					characters={recruitableNPCs}

@@ -5,6 +5,7 @@ import type {
 	ItemDef,
 	LootDoc,
 	MonsterDef,
+	Npc,
 	Race,
 	Skill,
 	Spell,
@@ -32,6 +33,8 @@ interface ContentStore {
 	traits: ById<Trait>
 	deities: ById<Deity>
 	spells: ById<Spell>
+	/** NPCs an innkeeper may offer ([NPCs 4]). */
+	npcs: ById<Npc>
 	isLoaded: boolean
 	loadDefs: () => Promise<void>
 }
@@ -52,6 +55,7 @@ export const useContentStore = create<ContentStore>((set) => ({
 	traits: new Map(),
 	deities: new Map(),
 	spells: new Map(),
+	npcs: new Map(),
 	isLoaded: false,
 	loadDefs: async () => {
 		const [
@@ -68,6 +72,7 @@ export const useContentStore = create<ContentStore>((set) => ({
 			traits,
 			deities,
 			spells,
+			npcs,
 		] = await Promise.all([
 			contentSource.getAll<TileDef>('tile_defs'),
 			contentSource.getAll<ItemDef>('items'),
@@ -82,6 +87,7 @@ export const useContentStore = create<ContentStore>((set) => ({
 			contentSource.getAll<Trait>('traits'),
 			contentSource.getAll<Deity>('deities'),
 			contentSource.getAll<Spell>('spells'),
+			contentSource.getAll<Npc>('npcs'),
 		])
 		set({
 			tiles: byId(tiles),
@@ -97,6 +103,7 @@ export const useContentStore = create<ContentStore>((set) => ({
 			traits: byId(traits),
 			deities: byId(deities),
 			spells: byId(spells),
+			npcs: byId(npcs),
 			isLoaded: true,
 		})
 	},
