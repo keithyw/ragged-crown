@@ -51,9 +51,9 @@ export const restInterruption = <T>(
 
 /**
  * The party after a rest: every living character back to full hit points, for
- * now (this will come to scale). An unconscious one comes round with 1 hit
- * point and a sleeper wakes ([Status 3]). The dead get nothing until they are
- * raised. Spell points will recover too, but not yet.
+ * now (this will come to scale), and full spell points ([Spells 4]). An
+ * unconscious one comes round with 1 hit point and a sleeper wakes
+ * ([Status 3]). The dead get nothing until they are raised.
  */
 export const restedParty = (party: PlayerCharacter[]): PlayerCharacter[] =>
 	party.map((c) => {
@@ -63,7 +63,12 @@ export const restedParty = (party: PlayerCharacter[]): PlayerCharacter[] =>
 			withoutStatus(c.statuses ?? [], 'unconscious'),
 			'asleep',
 		)
-		return { ...c, hp: { ...c.hp, current }, statuses }
+		return {
+			...c,
+			hp: { ...c.hp, current },
+			sp: { ...c.sp, current: c.sp.max },
+			statuses,
+		}
 	})
 
 /**

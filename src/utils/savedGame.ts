@@ -1,7 +1,8 @@
 import { GAME_VERSION } from '@/constants/version'
-import type { ItemDef, Placement, Race } from '@shared/types'
+import type { ItemDef, Npc, Placement, Race } from '@shared/types'
 import type { PlayerCharacter, SaveGame, ZoneChanges } from '@/types'
 import { upgradeCharacter } from '@/utils/character'
+import { recruitId } from '@/utils/recruits'
 import type { PlacementMap } from '@/utils/placements'
 import { zoneChanges } from '@/utils/zoneChanges'
 
@@ -84,11 +85,32 @@ const UPGRADES: ((save: SaveGame, content: UpgradeContent) => SaveGame)[] = [
 			]),
 		),
 	}),
+	// 2 to 3: recruits who joined before their NPC had spell points ([Spells 4]).
+	(save, { npcs }) => {
+		const spById = new Map(
+			[...npcs].map(([npcId, npc]) => [recruitId(npcId), npc.sp]),
+		)
+		const withSp = (c: PlayerCharacter): PlayerCharacter => {
+			const sp = spById.get(c.id) ?? 0
+			return sp > c.sp.max ? { ...c, sp: { current: sp, max: sp } } : c
+		}
+		return {
+			...save,
+			party: save.party.map(withSp),
+			innRosters: Object.fromEntries(
+				Object.entries(save.innRosters).map(([uid, roster]) => [
+					uid,
+					roster.map(withSp),
+				]),
+			),
+		}
+	},
 ]
 
 /** The content an upgrade step may need to look things up in. */
 interface UpgradeContent {
 	races: Map<string, Race>
+	npcs: Map<string, Npc>
 }
 
 export const upgradeSave = (
