@@ -1832,7 +1832,10 @@ export class GameEngine extends BaseGameEngine {
 				`> Moved to ${res.targetTile.name} (${res.nextPos.x}, ${res.nextPos.y}).`,
 			)
 		}
+		const before = useGameStore.getState().encounter
 		this.interactiveEngine.trigger('WALK', target, defs, this.interactionHost())
+		// A fight the space started must not be replaced by a random one.
+		if (useGameStore.getState().encounter !== before) return
 
 		const portal = findPortalAt(
 			useGameStore.getState().runtimePlacements,
