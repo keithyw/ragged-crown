@@ -4,6 +4,8 @@ interface GameLayoutProps {
 	header: React.ReactNode
 	mapViewport: React.ReactNode
 	encounterViewport: React.ReactNode
+	/** The party's buffs, under the map or the encounter ([Spells 10]). */
+	buffBar: React.ReactNode
 	/** The time, above the event log ([Time 3]). */
 	clock: React.ReactNode
 	eventLog: React.ReactNode
@@ -17,6 +19,7 @@ export const GameLayout = ({
 	header,
 	mapViewport,
 	encounterViewport,
+	buffBar,
 	clock,
 	eventLog,
 	commandList,
@@ -32,17 +35,20 @@ export const GameLayout = ({
 			<div className='flex min-h-0 flex-1'>
 				<div className='flex min-w-0 flex-1 flex-col gap-3 p-3'>
 					<div className='flex min-h-0 flex-1 items-start justify-center gap-3'>
-						{inCombat ? (
-							// The encounter takes the map's place and the log stays where it is
-							// in exploration, so there is one place to look for it ([Game 27]).
-							<div className='flex w-136 shrink-0 flex-col self-stretch rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
-								{encounterViewport}
-							</div>
-						) : (
-							<div className='flex shrink-0 flex-col rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
-								{mapViewport}
-							</div>
-						)}
+						<div className='flex shrink-0 flex-col gap-3 self-stretch'>
+							{inCombat ? (
+								// The encounter takes the map's place and the log stays where it is
+								// in exploration, so there is one place to look for it ([Game 27]).
+								<div className='flex min-h-0 w-136 flex-1 flex-col rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
+									{encounterViewport}
+								</div>
+							) : (
+								<div className='flex shrink-0 flex-col rounded-lg border-2 border-slate-800 bg-slate-900 p-3'>
+									{mapViewport}
+								</div>
+							)}
+							{buffBar}
+						</div>
 						{/* Roster above the time and log, capped so a wide window
 						    doesn't stretch them ([Game 46]). */}
 						<div className='flex max-w-2xl min-w-0 flex-1 flex-col gap-3 self-stretch'>

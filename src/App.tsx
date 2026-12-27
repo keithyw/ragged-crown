@@ -30,6 +30,7 @@ import {
 	SplashScreen,
 } from '@/components/layout'
 import { OverheadMap } from '@/components/map/OverheadMap'
+import { BuffBar } from '@/components/party/BuffBar'
 import { PartyRoster } from '@/components/party/Roster'
 import { WORLD_COMMANDS } from '@/constants'
 import { getGameEngine } from '@/engine'
@@ -76,6 +77,7 @@ export default function App() {
 					header={<div>{/* <Header /> */}</div>}
 					mapViewport={<OverheadMap />}
 					encounterViewport={<div>{<EncounterViewport />}</div>}
+					buffBar={<BuffBar />}
 					clock={<DayCounter />}
 					eventLog={<EventLog />}
 					commandList={<CommandDrawer commands={WORLD_COMMANDS} />}

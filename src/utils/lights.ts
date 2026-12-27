@@ -36,6 +36,31 @@ export const partyLightRadius = (
 	)
 
 /**
+ * The minutes of light the party has left ([Spells 10]): the longest of the
+ * lights that are shining (held as above, or a spell's). 0 with none.
+ */
+export const partyLightMinutes = (
+	party: PlayerCharacter[],
+	items: Items,
+	spellLight?: PartyLight | null,
+): number =>
+	Math.max(
+		0,
+		spellLight?.minutes ?? 0,
+		...party
+			.filter((c) => !hasStatus(c, 'dead') && !hasStatus(c, 'unconscious'))
+			.flatMap((c) =>
+				(c.inventory ?? []).map((e) => {
+					const slot = slotOf(c, e.uid)
+					const isHeld = slot === 'hand1' || slot === 'hand2'
+					return isHeld && items.get(e.itemId)?.light
+						? (e.light?.minutes ?? 0)
+						: 0
+				}),
+			),
+	)
+
+/**
  * Burns every lit light in the party's packs, held or not, for the minutes that
  * passed. One that runs out is left empty if it can be refilled, and is gone if
  * it can't. `messages` says which ran out.
