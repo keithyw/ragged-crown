@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { CastPrompt } from '@/components/commands/CastPrompt'
 import { CommandDrawer } from '@/components/commands/CommandDrawer'
 import { EncounterViewport } from '@/components/encounter/EncounterViewport'
 import { GiveItemMenu } from '@/components/inventory/GiveItemMenu'
@@ -57,6 +58,7 @@ export default function App() {
 	const isResting = useGameStore((state) => state.restPrompt !== null)
 	const isGameOptionsOpen = useGameStore((state) => state.isGameOptionsOpen)
 	const isUsing = useGameStore((state) => state.objectUsePrompt !== null)
+	const isCasting = useGameStore((state) => state.castPrompt !== null)
 
 	return (
 		<>
@@ -93,6 +95,7 @@ export default function App() {
 			{screen === 'WORLD_MAP' && isSearching && <SearchPrompt />}
 			{screen === 'WORLD_MAP' && isResting && <RestPrompt />}
 			{screen === 'WORLD_MAP' && isUsing && <ObjectUsePrompt />}
+			{screen === 'WORLD_MAP' && isCasting && <CastPrompt />}
 			{(screen === 'WORLD_MAP' || screen === 'INN_PARTY') && isSaving && (
 				<SavePrompt />
 			)}

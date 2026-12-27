@@ -16,6 +16,7 @@ export const WORLD_COMMANDS: CommandHelp[] = [
 	{ keys: 'S', label: 'Search (then a direction, and who searches)' },
 	{ keys: 'U', label: 'Use (then a direction, and who uses it)' },
 	{ keys: 'M', label: 'Move (pick a thing, then push it one space)' },
+	{ keys: 'C', label: 'Cast (who casts, the spell, its level, then on whom)' },
 	{ keys: 'R', label: 'Rest (8 hours; eats food away from a bed)' },
 	{ keys: 'I', label: 'Character sheet (inventory)' },
 	{ keys: 'Q', label: 'Save the game' },

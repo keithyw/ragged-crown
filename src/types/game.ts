@@ -81,6 +81,16 @@ export type SearchPrompt =
 	{ step: 'direction' } | { step: 'character'; pos: { x: number; y: number } }
 
 /**
+ * The cast command's prompts on the map ([Spells 6]): who casts, which spell,
+ * at what level, then on whom.
+ */
+export type CastPrompt =
+	| { step: 'caster' }
+	| { step: 'spell'; casterId: string }
+	| { step: 'level'; casterId: string; spellId: string }
+	| { step: 'target'; casterId: string; spellId: string; level: number }
+
+/**
  * A placement in a zone's runtime copy. `isAltLook`: SWITCH_LOOK has switched it
  * to its def's second look ([Game 32]); never in zone data.
  */

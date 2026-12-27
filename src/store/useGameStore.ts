@@ -19,6 +19,7 @@ import type {
 	TradeSession,
 	SearchPrompt,
 	ObjectUsePrompt,
+	CastPrompt,
 	PlanningSubPhase,
 	PlayerCharacter,
 	Position,
@@ -72,6 +73,8 @@ interface GameState {
 	searchPrompt: SearchPrompt | null
 	/** The use command is waiting for a direction, a character or an item ([Game 32]). */
 	objectUsePrompt: ObjectUsePrompt | null
+	/** The cast command is waiting for a choice ([Spells 6]). */
+	castPrompt: CastPrompt | null
 	inspectedCharacterId: string | null
 	inspectedContext: CharacterSheetContext
 	isMapLoading: boolean
@@ -153,6 +156,7 @@ interface GameState {
 	setSearchPrompt: (prompt: SearchPrompt | null) => void
 	setObjectUsePrompt: (prompt: ObjectUsePrompt | null) => void
 	setMovePrompt: (prompt: MovePrompt | null) => void
+	setCastPrompt: (prompt: CastPrompt | null) => void
 	setRestPrompt: (prompt: RestPrompt | null) => void
 	setInspectedCharacter: (
 		characterId: string | null,
@@ -199,6 +203,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	lookPrompt: null,
 	searchPrompt: null,
 	objectUsePrompt: null,
+	castPrompt: null,
 	movePrompt: null,
 	restPrompt: null,
 	inspectedCharacterId: null,
@@ -332,6 +337,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setSearchPrompt: (searchPrompt) => set({ searchPrompt }),
 	setObjectUsePrompt: (objectUsePrompt) => set({ objectUsePrompt }),
 	setMovePrompt: (movePrompt) => set({ movePrompt }),
+	setCastPrompt: (castPrompt) => set({ castPrompt }),
 	setRestPrompt: (restPrompt) => set({ restPrompt }),
 	setParty: (party) => set({ party }),
 	setPlayerPosition: (position: Position) => set({ playerPosition: position }),
@@ -381,6 +387,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 			lookPrompt: null,
 			searchPrompt: null,
 			objectUsePrompt: null,
+			castPrompt: null,
 			movePrompt: null,
 			restPrompt: null,
 			savePrompt: null,

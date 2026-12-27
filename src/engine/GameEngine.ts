@@ -53,6 +53,10 @@ import {
 	gatherCurrency,
 	buildSave,
 	applyZoneChanges,
+	canCast,
+	castSpell,
+	isDown,
+	maxCastLevel,
 	upgradeCharacter,
 	upgradeSave,
 	withoutMissingAdded,
@@ -194,6 +198,7 @@ export class GameEngine extends BaseGameEngine {
 				s.lookPrompt,
 				s.searchPrompt,
 				s.objectUsePrompt,
+				s.castPrompt,
 				s.movePrompt,
 				s.restPrompt,
 				s.savePrompt,
@@ -463,6 +468,12 @@ export class GameEngine extends BaseGameEngine {
 					// ([Game 32]).
 					if (!useGameStore.getState().currentZone) return false
 					useGameStore.getState().setObjectUsePrompt({ step: 'direction' })
+					return true
+				case 'c':
+				case 'C':
+					// Cast: who, which spell, what level, on whom ([Spells 6]).
+					if (!useGameStore.getState().currentZone) return false
+					this.startCast()
 					return true
 				case 'm':
 				case 'M':
@@ -1056,6 +1067,101 @@ export class GameEngine extends BaseGameEngine {
 			member,
 			entry.itemId,
 		)
+	}
+
+	/** Who can cast now, with the party number (by order) that picks them. */
+	public casters(): { number: number; character: PlayerCharacter }[] {
+		const { classes } = useContentStore.getState()
+		return [...useGameStore.getState().party]
+			.sort((a, b) => a.order - b.order)
+			.map((character, i) => ({ number: i + 1, character }))
+			.filter(({ character }) => !isDown(character))
+			.filter(({ character }) => canCast(classes, character))
+	}
+
+	/** The cast command, step one ([Spells 6]). */
+	private startCast(): void {
+		const store = useGameStore.getState()
+		if (this.casters().length === 0) {
+			store.addLog('> Nobody can cast.')
+			return
+		}
+		store.setCastPrompt({ step: 'caster' })
+	}
+
+	/**
+	 * The later steps of casting, each picked by number. Only the cast itself
+	 * costs a minute; a refused choice leaves the prompt where it was.
+	 */
+	public castChoose(choice: number): void {
+		const store = useGameStore.getState()
+		const prompt = store.castPrompt
+		if (!prompt) return
+
+		if (prompt.step === 'caster') {
+			const picked = this.casters().find((c) => c.number === choice)
+			if (!picked) return
+			const { id, name } = picked.character
+			if (combatEngine.castableSpells(picked.character).length === 0) {
+				store.addLog(`> ${name} has no spell to cast.`)
+				return
+			}
+			store.setCastPrompt({ step: 'spell', casterId: id })
+			return
+		}
+
+		const caster = store.party.find((c) => c.id === prompt.casterId)
+		if (!caster) return
+		const { spells, classes, spellEffects, spellEffectTypes } =
+			useContentStore.getState()
+
+		if (prompt.step === 'spell') {
+			const spell = combatEngine.castableSpells(caster)[choice - 1]
+			if (!spell) return
+			if (maxCastLevel(classes, caster, spell) < 1) {
+				store.addLog(`> ${caster.name} lacks the spell points.`)
+				return
+			}
+			store.setCastPrompt({
+				step: 'level',
+				casterId: caster.id,
+				spellId: spell._id,
+			})
+			return
+		}
+
+		const spell = spells.get(prompt.spellId)
+		if (!spell) return
+
+		if (prompt.step === 'level') {
+			if (choice < 1 || choice > maxCastLevel(classes, caster, spell)) return
+			store.setCastPrompt({ ...prompt, step: 'target', level: choice })
+			return
+		}
+
+		const target = [...store.party].sort((a, b) => a.order - b.order)[
+			choice - 1
+		]
+		if (!target) return
+		if (hasStatus(target, 'dead')) {
+			store.addLog(`> ${target.name} is dead.`)
+			return
+		}
+		store.setCastPrompt(null)
+		store.passTime(1)
+		// Read after the minute, which may have changed the party.
+		const { party, messages } = castSpell(
+			useGameStore.getState().party,
+			{
+				casterId: caster.id,
+				targetId: target.id,
+				spell,
+				level: prompt.level,
+			},
+			{ effects: spellEffects, effectTypes: spellEffectTypes },
+		)
+		store.setParty(party)
+		for (const m of messages) store.addLog(`> ${m}`)
 	}
 
 	/**
