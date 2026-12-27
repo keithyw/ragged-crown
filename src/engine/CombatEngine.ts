@@ -40,6 +40,7 @@ import {
 	throwProblem,
 } from '@/utils/combat'
 import { addXp, canCast } from '@/utils/character'
+import { canBeCast, castSpell, maxCastLevel } from '@/utils/casting'
 import {
 	defenseRating,
 	equippedWeapon,
@@ -230,7 +231,7 @@ export class CombatEngine {
 		}
 		if (key === 'c') {
 			if (canCast(useContentStore.getState().classes, currentChar)) {
-				this.queueOrPromptTarget('CAST_SPELL')
+				this.promptSpell(currentChar)
 				return true
 			}
 		}
@@ -279,6 +280,136 @@ export class CombatEngine {
 			)
 			this.bindTargetSelectInput(monsterGroups)
 		}
+	}
+
+	/** The caster's spells that the game can cast so far. */
+	public castableSpells(caster: PlayerCharacter) {
+		const { spells, spellEffects, spellEffectTypes } =
+			useContentStore.getState()
+		const content = { effects: spellEffects, effectTypes: spellEffectTypes }
+		return (caster.spellIds ?? []).flatMap((id) => {
+			const spell = spells.get(id)
+			return spell && canBeCast(spell, content) ? [spell] : []
+		})
+	}
+
+	private promptSpell(caster: PlayerCharacter): void {
+		const store = useGameStore.getState()
+		if (this.castableSpells(caster).length === 0) {
+			store.addLog(`> ${caster.name} has no spell to cast.`)
+			return
+		}
+		store.setPendingCast({})
+		store.setSubPhase('SPELL_SELECT')
+		this.unbindInput?.()
+		this.unbindInput = inputManager.registerHandler((key) =>
+			this.handleSpellSelectInput(key),
+		)
+	}
+
+	/** A number picks the spell, then the level, then the party member. */
+	public handleSpellSelectInput(key: string): boolean {
+		const store = useGameStore.getState()
+		if (key === 'Escape') {
+			this.clearPending()
+			store.setSubPhase('ACTION_SELECT')
+			store.addLog('> Casting cancelled.')
+			this.bindPlanningInputs()
+			return true
+		}
+		const caster = store.party[store.activeCharacter]
+		const cast = store.pendingCast
+		const choice = Number(key)
+		if (!caster || !cast || !Number.isInteger(choice) || choice < 1) {
+			return false
+		}
+		const { spells, classes } = useContentStore.getState()
+		const spell = spells.get(cast.spellId ?? '')
+
+		if (!spell) {
+			const picked = this.castableSpells(caster)[choice - 1]
+			if (!picked) return true
+			if (maxCastLevel(classes, caster, picked) < 1) {
+				store.addLog(`> ${caster.name} lacks the spell points.`)
+				return true
+			}
+			store.setPendingCast({ spellId: picked._id })
+		} else if (cast.level === undefined) {
+			if (choice > maxCastLevel(classes, caster, spell)) return true
+			store.setPendingCast({ ...cast, level: choice })
+		} else {
+			const target = store.party[choice - 1]
+			if (!target) return true
+			if (hasStatus(target, 'dead')) {
+				store.addLog(`> ${target.name} is dead.`)
+				return true
+			}
+			this.queueCast(caster, cast.spellId!, cast.level, choice - 1)
+		}
+		return true
+	}
+
+	private queueCast(
+		caster: PlayerCharacter,
+		spellId: string,
+		spellLevel: number,
+		targetIndex: number,
+	): void {
+		const store = useGameStore.getState()
+		store.queueAction({
+			actorId: caster.id,
+			actionType: 'CAST_SPELL',
+			spellId,
+			spellLevel,
+			target: { type: 'PARTY_MEMBER', index: targetIndex },
+		})
+		store.addLog(`> ${caster.name} queued: CAST_SPELL`)
+		this.finishCommand()
+	}
+
+	/** On to the next character up, or to confirming the round. */
+	private finishCommand(): void {
+		const store = useGameStore.getState()
+		this.clearPending()
+		store.setSubPhase('ACTION_SELECT')
+		store.setSelectedTargetIndex(-1)
+
+		// Downed characters are skipped.
+		const nextIndex = store.party.findIndex(
+			(p, i) => i > store.activeCharacter && !isDown(p),
+		)
+		if (nextIndex >= 0) {
+			store.setActiveCharacter(nextIndex)
+			this.bindPlanningInputs()
+		} else {
+			store.setCombatPhase('CONFIRMATION')
+			this.bindConfirmationInputs()
+		}
+	}
+
+	private castOnTurn(
+		actor: PlayerCharacter,
+		action: QueuedAction,
+		initiative: number,
+	): void {
+		const store = useGameStore.getState()
+		const { spells, spellEffects, spellEffectTypes } =
+			useContentStore.getState()
+		const spell = spells.get(action.spellId ?? '')
+		const target = store.party[action.target?.index ?? -1]
+		if (!spell || !target) return
+		const { party, messages } = castSpell(
+			store.party,
+			{
+				casterId: actor.id,
+				targetId: target.id,
+				spell,
+				level: action.spellLevel ?? 1,
+			},
+			{ effects: spellEffects, effectTypes: spellEffectTypes },
+		)
+		store.setParty(party)
+		for (const m of messages) store.addLog(`> [${initiative}] ${m}`)
 	}
 
 	private handleTargetSelectInput(key: string): boolean {
@@ -417,6 +548,7 @@ export class CombatEngine {
 		this.pendingSlots = []
 		this.pendingAttacks = []
 		useGameStore.getState().setPendingHand(null)
+		useGameStore.getState().setPendingCast(null)
 	}
 
 	private cancelTargetSelection(): void {
@@ -500,23 +632,7 @@ export class CombatEngine {
 			`> ${currentChar.name} queued: ${actionType}${weaponName ? ` (${weaponName})` : ''}`,
 		)
 
-		// Reset internal sub-state for next actor
-		this.clearPending()
-		store.setSubPhase('ACTION_SELECT')
-		store.setSelectedTargetIndex(-1)
-
-		// Advance actor or finish planning phase
-		// Downed characters are skipped.
-		const nextIndex = party.findIndex(
-			(p, i) => i > store.activeCharacter && !isDown(p),
-		)
-		if (nextIndex >= 0) {
-			store.setActiveCharacter(nextIndex)
-			this.bindPlanningInputs()
-		} else {
-			store.setCombatPhase('CONFIRMATION')
-			this.bindConfirmationInputs()
-		}
+		this.finishCommand()
 	}
 
 	private bindConfirmationInputs(): void {
@@ -1086,7 +1202,7 @@ export class CombatEngine {
 					`> [${turn.initiative}] ${actor.name} takes a defensive stance!`,
 				)
 			} else if (action.actionType === 'CAST_SPELL') {
-				store.addLog(`> [${turn.initiative}] ${actor.name} weaves a spell!`)
+				this.castOnTurn(actor, action, turn.initiative)
 			} else if (action.actionType === 'ADVANCE') {
 				this.advanceParty(turn.initiative)
 			}

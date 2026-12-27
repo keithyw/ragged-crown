@@ -25,8 +25,16 @@ export interface QueuedAction {
 	actionType: CombatActionType
 	target?: SelectedTarget
 	spellId?: string
+	/** The level the spell is cast at ([Spells 5]). */
+	spellLevel?: number
 	/** A dual wielder's attack names its hand ([Combat 27]); absent otherwise. */
 	weaponSlot?: 'hand1' | 'hand2'
+}
+
+/** A spell being chosen: the spell, then the level, then who it is for. */
+export interface PendingCast {
+	spellId?: string
+	level?: number
 }
 
 /** One weapon thrown in a fight, given back if it is won ([Combat 39]). */

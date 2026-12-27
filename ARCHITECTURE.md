@@ -172,7 +172,7 @@ The encounter viewport also has buttons that call `flee()`, `enterCombat()` and 
 
 **A round** (`executeRound`):
 
-1. Party actions in queue order. A downed actor is skipped. `ATTACK` hits the first living monster of the target group for 3-8; `DEFEND` and `CAST_SPELL` only log.
+1. Party actions in queue order. A downed actor is skipped. `ATTACK` hits the first living monster of the target group for 3-8; `DEFEND` only logs. `CAST_SPELL` calls `castSpell` (`utils/casting.ts`), which spends the SP and applies the spell; only healing one party member can be cast so far ([Spells 5]).
 2. Every living monster hits a random living party member for 1-4.
 3. `evaluateCombatOutcome`: all monsters dead → `POST_COMBAT`; whole party down → logs "Game Over" (and nothing else); otherwise back to planning.
 

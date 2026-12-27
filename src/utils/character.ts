@@ -69,6 +69,18 @@ export const canCast = (
 ): boolean =>
 	classes?.some((c) => defs.get(c.classId)?.id === 'CLERIC') ?? false
 
+/** The level spells are cast at: that of the class that casts, or 0. */
+export const casterLevel = (
+	defs: Map<string, CharacterClass>,
+	{ classes }: PlayerCharacter,
+): number =>
+	Math.max(
+		0,
+		...(classes ?? [])
+			.filter((c) => defs.get(c.classId)?.id === 'CLERIC')
+			.map((c) => c.level),
+	)
+
 /** The character as it was stored before [NPCs 6]. */
 type OldCharacter = Partial<PlayerCharacter> & {
 	race?: string

@@ -1,4 +1,5 @@
 import { TEXT } from '@/constants'
+import { combatEngine } from '@/engine'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
 import type { CombatPhase, PlayerCharacter } from '@/types'
@@ -9,6 +10,7 @@ import {
 	cn,
 	commandsByHand,
 	equippedWeapon,
+	maxCastLevel,
 	throwableWeapon,
 } from '@/utils'
 
@@ -43,6 +45,33 @@ export const EncounterActionsSection = ({
 	const encounter = useGameStore((state) => state.encounter)
 	const subPhase = useGameStore((state) => state.subPhase)
 	const hasActions = useGameStore((state) => state.actionQueue.length > 0)
+	const pendingCast = useGameStore((state) => state.pendingCast)
+	const spells = useContentStore((state) => state.spells)
+
+	// The numbered choices of the step a cast is at.
+	let spellPrompt = ''
+	let spellChoices: string[] = []
+	if (subPhase === 'SPELL_SELECT' && pendingCast && currentCharacter) {
+		const spell = spells.get(pendingCast.spellId ?? '')
+		if (!spell) {
+			spellPrompt = 'Select Spell to Cast'
+			spellChoices = combatEngine
+				.castableSpells(currentCharacter)
+				.map((s) => `${s.name} (${s.spCost} SP)`)
+		} else if (pendingCast.level === undefined) {
+			spellPrompt = `Level of ${spell.name}`
+			const max = maxCastLevel(classes, currentCharacter, spell)
+			spellChoices = Array.from(
+				{ length: max },
+				(_, i) => `${(i + 1) * spell.spCost} SP`,
+			)
+		} else {
+			spellPrompt = `Cast ${spell.name} on`
+			spellChoices = (party ?? []).map(
+				(p) => `${p.name} ${p.hp.current}/${p.hp.max}`,
+			)
+		}
+	}
 
 	return (
 		<div className='flex items-center justify-between rounded border border-slate-800 bg-slate-900 p-2'>
@@ -141,10 +170,23 @@ export const EncounterActionsSection = ({
 						</div>
 					)}
 					{subPhase === 'SPELL_SELECT' && (
-						<div className='ml-4 flex w-full items-center justify-between'>
+						<div className='ml-4 flex w-full flex-wrap items-center justify-between gap-2 text-xs'>
 							<span className='font-bold text-cyan-400'>
-								&gt; Select Spell to Cast:
+								&gt; {spellPrompt}:
 							</span>
+							<div className='flex flex-wrap gap-2'>
+								{spellChoices.map((label, i) => (
+									<button
+										key={i}
+										onClick={() =>
+											combatEngine.handleSpellSelectInput(String(i + 1))
+										}
+										className='rounded bg-cyan-700 px-3 py-1 font-bold text-slate-100 hover:bg-cyan-600'
+									>
+										[{i + 1}] {label}
+									</button>
+								))}
+							</div>
 							<span className='rounded border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400'>
 								[Esc] Cancel
 							</span>

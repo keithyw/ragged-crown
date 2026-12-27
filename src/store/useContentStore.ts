@@ -9,6 +9,8 @@ import type {
 	Race,
 	Skill,
 	Spell,
+	SpellEffect,
+	SpellEffectType,
 	TileDef,
 	Trait,
 } from '@shared/types'
@@ -33,6 +35,8 @@ interface ContentStore {
 	traits: ById<Trait>
 	deities: ById<Deity>
 	spells: ById<Spell>
+	spellEffects: ById<SpellEffect>
+	spellEffectTypes: ById<SpellEffectType>
 	/** NPCs an innkeeper may offer ([NPCs 4]). */
 	npcs: ById<Npc>
 	isLoaded: boolean
@@ -55,6 +59,8 @@ export const useContentStore = create<ContentStore>((set) => ({
 	traits: new Map(),
 	deities: new Map(),
 	spells: new Map(),
+	spellEffects: new Map(),
+	spellEffectTypes: new Map(),
 	npcs: new Map(),
 	isLoaded: false,
 	loadDefs: async () => {
@@ -72,6 +78,8 @@ export const useContentStore = create<ContentStore>((set) => ({
 			traits,
 			deities,
 			spells,
+			spellEffects,
+			spellEffectTypes,
 			npcs,
 		] = await Promise.all([
 			contentSource.getAll<TileDef>('tile_defs'),
@@ -87,6 +95,8 @@ export const useContentStore = create<ContentStore>((set) => ({
 			contentSource.getAll<Trait>('traits'),
 			contentSource.getAll<Deity>('deities'),
 			contentSource.getAll<Spell>('spells'),
+			contentSource.getAll<SpellEffect>('spell_effects'),
+			contentSource.getAll<SpellEffectType>('spell_effect_types'),
 			contentSource.getAll<Npc>('npcs'),
 		])
 		set({
@@ -103,6 +113,8 @@ export const useContentStore = create<ContentStore>((set) => ({
 			traits: byId(traits),
 			deities: byId(deities),
 			spells: byId(spells),
+			spellEffects: byId(spellEffects),
+			spellEffectTypes: byId(spellEffectTypes),
 			npcs: byId(npcs),
 			isLoaded: true,
 		})
