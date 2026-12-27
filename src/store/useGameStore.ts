@@ -23,6 +23,7 @@ import type {
 	PlanningSubPhase,
 	PlayerCharacter,
 	Position,
+	PartyLight,
 	PendingCast,
 	QueuedAction,
 	FlagValue,
@@ -73,6 +74,8 @@ interface GameState {
 	searchPrompt: SearchPrompt | null
 	/** The use command is waiting for a direction, a character or an item ([Game 32]). */
 	objectUsePrompt: ObjectUsePrompt | null
+	/** A spell's light on the party ([Spells 8]); it burns with the clock. */
+	partyLight: PartyLight | null
 	/** The cast command is waiting for a choice ([Spells 6]). */
 	castPrompt: CastPrompt | null
 	inspectedCharacterId: string | null
@@ -203,6 +206,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	lookPrompt: null,
 	searchPrompt: null,
 	objectUsePrompt: null,
+	partyLight: null,
 	castPrompt: null,
 	movePrompt: null,
 	restPrompt: null,
@@ -285,8 +289,12 @@ export const useGameStore = create<GameState>((set, get) => ({
 			minutes,
 			useContentStore.getState().items,
 		)
+		const light = state.partyLight
+		const lightLeft = light ? light.minutes - minutes : 0
 		set({
 			minutes: next,
+			partyLight:
+				light && lightLeft > 0 ? { ...light, minutes: lightLeft } : null,
 			party:
 				years === 0
 					? burnt.party
@@ -295,6 +303,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 						),
 		})
 		for (const message of burnt.messages) get().addLog(`> ${message}`)
+		if (light && lightLeft <= 0) get().addLog("> The party's light fades.")
 	},
 
 	clearActionQueue: () => set({ actionQueue: [] }),
@@ -387,6 +396,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 			lookPrompt: null,
 			searchPrompt: null,
 			objectUsePrompt: null,
+			partyLight: null,
 			castPrompt: null,
 			movePrompt: null,
 			restPrompt: null,

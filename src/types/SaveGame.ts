@@ -1,5 +1,10 @@
 import type { CellKey, Placement } from '@shared/types'
-import type { MerchantRuntime, PlayerCharacter, Position } from '@/types'
+import type {
+	MerchantRuntime,
+	PartyLight,
+	PlayerCharacter,
+	Position,
+} from '@/types'
 
 export type FlagValue = boolean | string | number
 
@@ -22,6 +27,8 @@ export interface SaveGame {
 	merchantRuntimes: Record<string, MerchantRuntime>
 	heardRumors: Record<string, string[]>
 	minutes: number
+	/** Absent in saves made before spell lights ([Spells 8]). */
+	partyLight?: PartyLight | null
 	party: PlayerCharacter[]
 	innRosters: Record<string, PlayerCharacter[]>
 }

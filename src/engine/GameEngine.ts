@@ -55,6 +55,7 @@ import {
 	applyZoneChanges,
 	canCast,
 	castSpell,
+	isLightSpell,
 	isDown,
 	maxCastLevel,
 	upgradeCharacter,
@@ -92,6 +93,7 @@ import {
 	type UseChoices,
 	flagEntryKey,
 } from '@/utils'
+import type { Cast } from '@/utils/casting'
 
 // TODO [Game 7]: regions (dialog files) and zones are keyed differently until
 // portals and saves carry a zone `_id`. Bridge: region id -> the zone's `id`.
@@ -350,6 +352,7 @@ export class GameEngine extends BaseGameEngine {
 				),
 				heardRumors: save.heardRumors,
 				minutes: save.minutes,
+				partyLight: save.partyLight ?? null,
 				party: save.party.map(carried),
 				innRosters: Object.fromEntries(
 					Object.entries(save.innRosters).map(([uid, roster]) => [
@@ -1135,6 +1138,11 @@ export class GameEngine extends BaseGameEngine {
 
 		if (prompt.step === 'level') {
 			if (choice < 1 || choice > maxCastLevel(classes, caster, spell)) return
+			const content = { effects: spellEffects, effectTypes: spellEffectTypes }
+			if (isLightSpell(spell, content)) {
+				this.castOnMap({ casterId: caster.id, spell, level: choice })
+				return
+			}
 			store.setCastPrompt({ ...prompt, step: 'target', level: choice })
 			return
 		}
@@ -1147,20 +1155,27 @@ export class GameEngine extends BaseGameEngine {
 			store.addLog(`> ${target.name} is dead.`)
 			return
 		}
+		this.castOnMap({
+			casterId: caster.id,
+			targetId: target.id,
+			spell,
+			level: prompt.level,
+		})
+	}
+
+	private castOnMap(cast: Cast): void {
+		const store = useGameStore.getState()
+		const { spellEffects, spellEffectTypes } = useContentStore.getState()
 		store.setCastPrompt(null)
 		store.passTime(1)
 		// Read after the minute, which may have changed the party.
-		const { party, messages } = castSpell(
+		const { party, messages, light } = castSpell(
 			useGameStore.getState().party,
-			{
-				casterId: caster.id,
-				targetId: target.id,
-				spell,
-				level: prompt.level,
-			},
+			cast,
 			{ effects: spellEffects, effectTypes: spellEffectTypes },
 		)
 		store.setParty(party)
+		if (light) useGameStore.setState({ partyLight: light })
 		for (const m of messages) store.addLog(`> ${m}`)
 	}
 

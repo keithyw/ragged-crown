@@ -1,5 +1,5 @@
 import type { ItemDef } from '@shared/types'
-import type { PlayerCharacter } from '@/types'
+import type { PartyLight, PlayerCharacter } from '@/types'
 import { slotOf } from './equipment'
 import { removeFromInventory } from './inventory'
 import { hasStatus } from './status'
@@ -11,15 +11,17 @@ type Items = Map<string, ItemDef>
 
 /**
  * How far the party's own light reaches in a dark zone: the strongest lit light
- * held in a hand by someone able to hold it up, otherwise the 3x3 around them.
- * Lights don't add up.
+ * held in a hand by someone able to hold it up, or a spell's light on the party,
+ * otherwise the 3x3 around them. Lights don't add up.
  */
 export const partyLightRadius = (
 	party: PlayerCharacter[],
 	items: Items,
+	spellLight?: PartyLight | null,
 ): number =>
 	Math.max(
 		NO_LIGHT_RADIUS,
+		spellLight?.radius ?? 0,
 		...party
 			.filter((c) => !hasStatus(c, 'dead') && !hasStatus(c, 'unconscious'))
 			.flatMap((c) =>

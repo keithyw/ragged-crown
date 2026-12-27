@@ -5,7 +5,7 @@ import type {
 	SpellEffectType,
 	SpellEffectUse,
 } from '@shared/types'
-import type { PlayerCharacter } from '@/types'
+import type { PartyLight, PlayerCharacter } from '@/types'
 import { casterLevel } from './character'
 import { applyStatChange } from './stats'
 import { hasStatus } from './status'
@@ -19,19 +19,44 @@ export interface SpellContent {
 }
 
 /** What an effect does is read from its types' business `id`. */
-const isHealing = (
+const hasType = (
 	use: SpellEffectUse,
+	type: 'HEALING' | 'LIGHT',
 	{ effects, effectTypes }: SpellContent,
 ): boolean =>
 	effects
 		.get(use.effectId)
-		?.typeIds.some((id) => effectTypes.get(id)?.id === 'HEALING') ?? false
+		?.typeIds.some((id) => effectTypes.get(id)?.id === type) ?? false
 
-/** Only healing one character so far; other spells aren't offered. */
+/** Minutes a timed spell lasts at this level; 0 for any other. */
+const castMinutes = (spell: Spell, level: number): number =>
+	typeof spell.duration === 'number'
+		? spell.duration + (spell.durationPerLevel ?? 0) * level
+		: 0
+
+/** A light on the party, which needs no target ([Spells 8]). */
+export const isLightSpell = (spell: Spell, content: SpellContent): boolean =>
+	!!spell.light &&
+	castMinutes(spell, 1) > 0 &&
+	spell.effects.every((use) => hasType(use, 'LIGHT', content))
+
+/** The light it casts: +1 radius at level 1 and every `everyLevels` after. */
+const lightOf = (spell: Spell, level: number): PartyLight | undefined => {
+	if (!spell.light) return
+	const { radius, everyLevels, maxRadius } = spell.light
+	const grown = radius + (everyLevels ? Math.ceil(level / everyLevels) : 0)
+	return {
+		radius: Math.min(grown, maxRadius ?? grown),
+		minutes: castMinutes(spell, level),
+	}
+}
+
+/** Light, and healing one character; other spells aren't offered yet. */
 export const canBeCast = (spell: Spell, content: SpellContent): boolean =>
+	isLightSpell(spell, content) ||
 	spell.effects.every(
 		(use) =>
-			isHealing(use, content) &&
+			hasType(use, 'HEALING', content) &&
 			(spell.target ?? content.effects.get(use.effectId)?.target) ===
 				'character',
 	)
@@ -65,7 +90,8 @@ const rollAmount = (
 
 export interface Cast {
 	casterId: string
-	targetId: string
+	/** Absent for a spell on the whole party, such as a light. */
+	targetId?: string
 	spell: Spell
 	level: number
 }
@@ -73,6 +99,8 @@ export interface Cast {
 export interface CastResult {
 	party: PlayerCharacter[]
 	messages: string[]
+	/** Replaces whatever light the party already has. */
+	light?: PartyLight
 }
 
 /**
@@ -87,25 +115,30 @@ export const castSpell = (
 ): CastResult => {
 	const caster = party.find((c) => c.id === casterId)
 	const target = party.find((c) => c.id === targetId)
-	if (!caster || !target) return { party, messages: [] }
+	const isLight = isLightSpell(spell, content)
+	if (!caster || (!target && !isLight)) return { party, messages: [] }
 	const cost = spell.spCost * level
 	if (caster.sp.current < cost) {
 		return { party, messages: [`${caster.name} lacks the spell points.`] }
 	}
-	if (hasStatus(target, 'dead')) {
+	if (target && hasStatus(target, 'dead')) {
 		return { party, messages: [`${target.name} is dead.`] }
 	}
 
 	const members = new Map(party.map((c) => [c.id, c]))
-	const messages = [
-		`${caster.name} casts ${spell.name} (level ${level}) on ${target.name}.`,
-	]
+	const on = target && !isLight ? ` on ${target.name}` : ''
+	const messages = [`${caster.name} casts ${spell.name} (level ${level})${on}.`]
 	members.set(casterId, {
 		...caster,
 		sp: { ...caster.sp, current: caster.sp.current - cost },
 	})
+	const spent = () => party.map((c) => members.get(c.id)!)
+	if (isLight) {
+		messages.push('A light shines around the party.')
+		return { party: spent(), messages, light: lightOf(spell, level) }
+	}
 	for (const use of spell.effects) {
-		if (!isHealing(use, content)) continue
+		if (!targetId || !hasType(use, 'HEALING', content)) continue
 		const change = applyStatChange(members.get(targetId)!, {
 			type: 'MODIFY_ATTRIBUTE',
 			attribute: 'hp',
@@ -115,5 +148,5 @@ export const castSpell = (
 		members.set(targetId, change.character)
 		messages.push(change.message)
 	}
-	return { party: party.map((c) => members.get(c.id)!), messages }
+	return { party: spent(), messages }
 }

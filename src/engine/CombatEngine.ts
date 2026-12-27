@@ -40,7 +40,12 @@ import {
 	throwProblem,
 } from '@/utils/combat'
 import { addXp, canCast } from '@/utils/character'
-import { canBeCast, castSpell, maxCastLevel } from '@/utils/casting'
+import {
+	canBeCast,
+	castSpell,
+	isLightSpell,
+	maxCastLevel,
+} from '@/utils/casting'
 import {
 	defenseRating,
 	equippedWeapon,
@@ -323,7 +328,8 @@ export class CombatEngine {
 		if (!caster || !cast || !Number.isInteger(choice) || choice < 1) {
 			return false
 		}
-		const { spells, classes } = useContentStore.getState()
+		const { spells, classes, spellEffects, spellEffectTypes } =
+			useContentStore.getState()
 		const spell = spells.get(cast.spellId ?? '')
 
 		if (!spell) {
@@ -336,7 +342,12 @@ export class CombatEngine {
 			store.setPendingCast({ spellId: picked._id })
 		} else if (cast.level === undefined) {
 			if (choice > maxCastLevel(classes, caster, spell)) return true
-			store.setPendingCast({ ...cast, level: choice })
+			const content = { effects: spellEffects, effectTypes: spellEffectTypes }
+			if (isLightSpell(spell, content)) {
+				this.queueCast(caster, spell._id, choice)
+			} else {
+				store.setPendingCast({ ...cast, level: choice })
+			}
 		} else {
 			const target = store.party[choice - 1]
 			if (!target) return true
@@ -353,7 +364,7 @@ export class CombatEngine {
 		caster: PlayerCharacter,
 		spellId: string,
 		spellLevel: number,
-		targetIndex: number,
+		targetIndex?: number,
 	): void {
 		const store = useGameStore.getState()
 		store.queueAction({
@@ -361,7 +372,10 @@ export class CombatEngine {
 			actionType: 'CAST_SPELL',
 			spellId,
 			spellLevel,
-			target: { type: 'PARTY_MEMBER', index: targetIndex },
+			target:
+				targetIndex === undefined
+					? undefined
+					: { type: 'PARTY_MEMBER', index: targetIndex },
 		})
 		store.addLog(`> ${caster.name} queued: CAST_SPELL`)
 		this.finishCommand()
@@ -397,18 +411,19 @@ export class CombatEngine {
 			useContentStore.getState()
 		const spell = spells.get(action.spellId ?? '')
 		const target = store.party[action.target?.index ?? -1]
-		if (!spell || !target) return
-		const { party, messages } = castSpell(
+		if (!spell) return
+		const { party, messages, light } = castSpell(
 			store.party,
 			{
 				casterId: actor.id,
-				targetId: target.id,
+				targetId: target?.id,
 				spell,
 				level: action.spellLevel ?? 1,
 			},
 			{ effects: spellEffects, effectTypes: spellEffectTypes },
 		)
 		store.setParty(party)
+		if (light) useGameStore.setState({ partyLight: light })
 		for (const m of messages) store.addLog(`> [${initiative}] ${m}`)
 	}
 

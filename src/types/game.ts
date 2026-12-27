@@ -80,6 +80,12 @@ export type LookPrompt = { step: 'direction' }
 export type SearchPrompt =
 	{ step: 'direction' } | { step: 'character'; pos: { x: number; y: number } }
 
+/** A light a spell left on the party ([Spells 8]), with the minutes left. */
+export interface PartyLight {
+	radius: number
+	minutes: number
+}
+
 /**
  * The cast command's prompts on the map ([Spells 6]): who casts, which spell,
  * at what level, then on whom.

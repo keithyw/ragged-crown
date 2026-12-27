@@ -48,7 +48,7 @@ export const OverheadMap = ({ title = 'Overhead View' }: OverheadMapProps) => {
 
 	// A number, so the map only redraws its light when the radius changes.
 	const lightRadius = useGameStore((state) =>
-		partyLightRadius(state.party, items),
+		partyLightRadius(state.party, items, state.partyLight),
 	)
 
 	const visible = useMemo(() => {
