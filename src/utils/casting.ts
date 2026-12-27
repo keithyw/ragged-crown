@@ -7,6 +7,7 @@ import type {
 } from '@shared/types'
 import type { PartyBuff, PartyLight, PlayerCharacter } from '@/types'
 import { casterLevel } from './character'
+import { wakeAll } from './awaken'
 import { applyStatChange } from './stats'
 import { hasStatus } from './status'
 
@@ -21,7 +22,7 @@ export interface SpellContent {
 /** What an effect does is read from its types' business `id`. */
 const hasType = (
 	use: SpellEffectUse,
-	type: 'HEALING' | 'LIGHT' | 'BONUS_DAMAGE' | 'BONUS_TO_HIT',
+	type: 'HEALING' | 'LIGHT' | 'BONUS_DAMAGE' | 'BONUS_TO_HIT' | 'AWAKEN',
 	{ effects, effectTypes }: SpellContent,
 ): boolean =>
 	effects
@@ -60,11 +61,17 @@ export const isBuffSpell = (spell: Spell, content: SpellContent): boolean =>
 			hasType(use, 'BONUS_TO_HIT', content),
 	)
 
+/** Wakes the party's sleepers ([Spells 7]). */
+const isAwakenSpell = (spell: Spell, content: SpellContent): boolean =>
+	spell.effects.every((use) => hasType(use, 'AWAKEN', content))
+
 /** Cast on the party, so no target is asked for. */
 export const isPartySpell = (spell: Spell, content: SpellContent): boolean =>
-	isLightSpell(spell, content) || isBuffSpell(spell, content)
+	isLightSpell(spell, content) ||
+	isBuffSpell(spell, content) ||
+	isAwakenSpell(spell, content)
 
-/** Light, buffs and healing one character; other spells aren't offered yet. */
+/** Light, buffs, awaken and healing one character; other spells aren't offered yet. */
 export const canBeCast = (spell: Spell, content: SpellContent): boolean =>
 	isPartySpell(spell, content) ||
 	spell.effects.every(
@@ -171,6 +178,17 @@ export const castSpell = (
 			`The party gains +${buff.toHit} to hit and +${buff.damage} damage.`,
 		)
 		return { party: spent(), messages, buff }
+	}
+	if (isAwakenSpell(spell, content)) {
+		const before = spent()
+		const sleepers = before.filter((c) => hasStatus(c, 'asleep'))
+		// Any level wakes a natural sleeper; magic sleep isn't designed.
+		messages.push(
+			...(sleepers.length
+				? sleepers.map((c) => `${c.name} wakes up!`)
+				: ['Nobody is asleep.']),
+		)
+		return { party: wakeAll(before), messages }
 	}
 	for (const use of spell.effects) {
 		if (!targetId || !hasType(use, 'HEALING', content)) continue
