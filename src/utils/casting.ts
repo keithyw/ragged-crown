@@ -5,7 +5,7 @@ import type {
 	SpellEffectType,
 	SpellEffectUse,
 } from '@shared/types'
-import type { PartyLight, PlayerCharacter } from '@/types'
+import type { PartyBuff, PartyLight, PlayerCharacter } from '@/types'
 import { casterLevel } from './character'
 import { applyStatChange } from './stats'
 import { hasStatus } from './status'
@@ -21,7 +21,7 @@ export interface SpellContent {
 /** What an effect does is read from its types' business `id`. */
 const hasType = (
 	use: SpellEffectUse,
-	type: 'HEALING' | 'LIGHT',
+	type: 'HEALING' | 'LIGHT' | 'BONUS_DAMAGE' | 'BONUS_TO_HIT',
 	{ effects, effectTypes }: SpellContent,
 ): boolean =>
 	effects
@@ -51,9 +51,22 @@ const lightOf = (spell: Spell, level: number): PartyLight | undefined => {
 	}
 }
 
-/** Light, and healing one character; other spells aren't offered yet. */
+/** A timed damage or to-hit bonus for the whole party ([Spells 9]). */
+export const isBuffSpell = (spell: Spell, content: SpellContent): boolean =>
+	castMinutes(spell, 1) > 0 &&
+	spell.effects.every(
+		(use) =>
+			hasType(use, 'BONUS_DAMAGE', content) ||
+			hasType(use, 'BONUS_TO_HIT', content),
+	)
+
+/** Cast on the party, so no target is asked for. */
+export const isPartySpell = (spell: Spell, content: SpellContent): boolean =>
+	isLightSpell(spell, content) || isBuffSpell(spell, content)
+
+/** Light, buffs and healing one character; other spells aren't offered yet. */
 export const canBeCast = (spell: Spell, content: SpellContent): boolean =>
-	isLightSpell(spell, content) ||
+	isPartySpell(spell, content) ||
 	spell.effects.every(
 		(use) =>
 			hasType(use, 'HEALING', content) &&
@@ -73,7 +86,7 @@ export const maxCastLevel = (
 		: level
 }
 
-/** (base roll + bonus + perLevel x level), times the level if the spell says. */
+/** The amount of a `SpellAmount` at this level (tools DATA-MODEL.md 23). */
 const rollAmount = (
 	{ amount }: SpellEffectUse,
 	level: number,
@@ -81,10 +94,12 @@ const rollAmount = (
 ): number => {
 	if (!amount) return 0
 	let roll = 0
-	for (let i = 0; i < amount.base.count; i++) {
-		roll += Math.floor(rand() * amount.base.die) + 1
+	for (let i = 0; i < (amount.base?.count ?? 0); i++) {
+		roll += Math.floor(rand() * amount.base!.die) + 1
 	}
-	const total = roll + (amount.bonus ?? 0) + (amount.perLevel ?? 0) * level
+	const steps = amount.everyLevels ? Math.ceil(level / amount.everyLevels) : 0
+	const total =
+		roll + (amount.bonus ?? 0) + (amount.perLevel ?? 0) * level + steps
 	return amount.timesLevel ? total * level : total
 }
 
@@ -101,6 +116,8 @@ export interface CastResult {
 	messages: string[]
 	/** Replaces whatever light the party already has. */
 	light?: PartyLight
+	/** Replaces whatever buff the party already has. */
+	buff?: PartyBuff
 }
 
 /**
@@ -116,7 +133,8 @@ export const castSpell = (
 	const caster = party.find((c) => c.id === casterId)
 	const target = party.find((c) => c.id === targetId)
 	const isLight = isLightSpell(spell, content)
-	if (!caster || (!target && !isLight)) return { party, messages: [] }
+	const onParty = isPartySpell(spell, content)
+	if (!caster || (!target && !onParty)) return { party, messages: [] }
 	const cost = spell.spCost * level
 	if (caster.sp.current < cost) {
 		return { party, messages: [`${caster.name} lacks the spell points.`] }
@@ -126,7 +144,7 @@ export const castSpell = (
 	}
 
 	const members = new Map(party.map((c) => [c.id, c]))
-	const on = target && !isLight ? ` on ${target.name}` : ''
+	const on = target && !onParty ? ` on ${target.name}` : ''
 	const messages = [`${caster.name} casts ${spell.name} (level ${level})${on}.`]
 	members.set(casterId, {
 		...caster,
@@ -136,6 +154,23 @@ export const castSpell = (
 	if (isLight) {
 		messages.push('A light shines around the party.')
 		return { party: spent(), messages, light: lightOf(spell, level) }
+	}
+	if (isBuffSpell(spell, content)) {
+		const total = (type: 'BONUS_DAMAGE' | 'BONUS_TO_HIT') =>
+			spell.effects
+				.filter((use) => hasType(use, type, content))
+				.reduce((sum, use) => sum + rollAmount(use, level, rand), 0)
+		const buff = {
+			spellId: spell.id,
+			name: spell.name,
+			damage: total('BONUS_DAMAGE'),
+			toHit: total('BONUS_TO_HIT'),
+			minutes: castMinutes(spell, level),
+		}
+		messages.push(
+			`The party gains +${buff.toHit} to hit and +${buff.damage} damage.`,
+		)
+		return { party: spent(), messages, buff }
 	}
 	for (const use of spell.effects) {
 		if (!targetId || !hasType(use, 'HEALING', content)) continue

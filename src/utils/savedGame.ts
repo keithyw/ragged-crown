@@ -52,6 +52,7 @@ export const buildSave = async (
 		heardRumors: source.heardRumors,
 		minutes: source.minutes,
 		partyLight: source.partyLight,
+		partyBuff: source.partyBuff,
 		party: source.party,
 		innRosters: source.innRosters,
 	}

@@ -43,7 +43,7 @@ import { addXp, canCast } from '@/utils/character'
 import {
 	canBeCast,
 	castSpell,
-	isLightSpell,
+	isPartySpell,
 	maxCastLevel,
 } from '@/utils/casting'
 import {
@@ -343,7 +343,7 @@ export class CombatEngine {
 		} else if (cast.level === undefined) {
 			if (choice > maxCastLevel(classes, caster, spell)) return true
 			const content = { effects: spellEffects, effectTypes: spellEffectTypes }
-			if (isLightSpell(spell, content)) {
+			if (isPartySpell(spell, content)) {
 				this.queueCast(caster, spell._id, choice)
 			} else {
 				store.setPendingCast({ ...cast, level: choice })
@@ -412,7 +412,7 @@ export class CombatEngine {
 		const spell = spells.get(action.spellId ?? '')
 		const target = store.party[action.target?.index ?? -1]
 		if (!spell) return
-		const { party, messages, light } = castSpell(
+		const { party, messages, light, buff } = castSpell(
 			store.party,
 			{
 				casterId: actor.id,
@@ -424,6 +424,7 @@ export class CombatEngine {
 		)
 		store.setParty(party)
 		if (light) useGameStore.setState({ partyLight: light })
+		if (buff) useGameStore.setState({ partyBuff: buff })
 		for (const m of messages) store.addLog(`> [${initiative}] ${m}`)
 	}
 
@@ -740,13 +741,16 @@ export class CombatEngine {
 			skills,
 			classes,
 		)
+		// A spell's buff counts for melee, shots and throws ([Spells 9]).
+		const buff = store.partyBuff
+		attackRoll.bonus += buff?.toHit ?? 0
 		if (rollToHit(attackRoll, defense)) {
 			let damage = 0
 			for (let i = 0; i < roll.count; i++) {
 				damage += Math.floor(Math.random() * roll.die) + 1
 			}
 			// The monster's defense value takes points off the hit ([Combat 16]).
-			damage = mitigate(hit(damage), defense)
+			damage = mitigate(hit(damage) + (buff?.damage ?? 0), defense)
 			targetMonster.hp.current = Math.max(0, targetMonster.hp.current - damage)
 			const verb = ammo ? 'shoots' : 'hits'
 			store.addLog(

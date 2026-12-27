@@ -1,6 +1,7 @@
 import type { CellKey, Placement } from '@shared/types'
 import type {
 	MerchantRuntime,
+	PartyBuff,
 	PartyLight,
 	PlayerCharacter,
 	Position,
@@ -29,6 +30,8 @@ export interface SaveGame {
 	minutes: number
 	/** Absent in saves made before spell lights ([Spells 8]). */
 	partyLight?: PartyLight | null
+	/** Absent in saves made before buffs ([Spells 9]). */
+	partyBuff?: PartyBuff | null
 	party: PlayerCharacter[]
 	innRosters: Record<string, PlayerCharacter[]>
 }

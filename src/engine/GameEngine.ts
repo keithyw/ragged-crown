@@ -55,7 +55,7 @@ import {
 	applyZoneChanges,
 	canCast,
 	castSpell,
-	isLightSpell,
+	isPartySpell,
 	isDown,
 	maxCastLevel,
 	upgradeCharacter,
@@ -353,6 +353,7 @@ export class GameEngine extends BaseGameEngine {
 				heardRumors: save.heardRumors,
 				minutes: save.minutes,
 				partyLight: save.partyLight ?? null,
+				partyBuff: save.partyBuff ?? null,
 				party: save.party.map(carried),
 				innRosters: Object.fromEntries(
 					Object.entries(save.innRosters).map(([uid, roster]) => [
@@ -1139,7 +1140,7 @@ export class GameEngine extends BaseGameEngine {
 		if (prompt.step === 'level') {
 			if (choice < 1 || choice > maxCastLevel(classes, caster, spell)) return
 			const content = { effects: spellEffects, effectTypes: spellEffectTypes }
-			if (isLightSpell(spell, content)) {
+			if (isPartySpell(spell, content)) {
 				this.castOnMap({ casterId: caster.id, spell, level: choice })
 				return
 			}
@@ -1169,13 +1170,14 @@ export class GameEngine extends BaseGameEngine {
 		store.setCastPrompt(null)
 		store.passTime(1)
 		// Read after the minute, which may have changed the party.
-		const { party, messages, light } = castSpell(
+		const { party, messages, light, buff } = castSpell(
 			useGameStore.getState().party,
 			cast,
 			{ effects: spellEffects, effectTypes: spellEffectTypes },
 		)
 		store.setParty(party)
 		if (light) useGameStore.setState({ partyLight: light })
+		if (buff) useGameStore.setState({ partyBuff: buff })
 		for (const m of messages) store.addLog(`> ${m}`)
 	}
 

@@ -87,6 +87,18 @@ export interface PartyLight {
 }
 
 /**
+ * A spell's buff on the whole party ([Spells 9]), with the minutes left.
+ * The numbers are rolled when it is cast.
+ */
+export interface PartyBuff {
+	spellId: string
+	name: string
+	damage: number
+	toHit: number
+	minutes: number
+}
+
+/**
  * The cast command's prompts on the map ([Spells 6]): who casts, which spell,
  * at what level, then on whom.
  */
