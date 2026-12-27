@@ -594,7 +594,7 @@ export class GameEngine extends BaseGameEngine {
 			startEncounter: (
 				groups,
 				barrier,
-				{ keepOnWin, stayOnFlee, fleeText },
+				{ keepOnWin, stayOnFlee, fleeText, onWin },
 			) => {
 				const zone = get().currentZone
 				const encounter = zone && combatEngine.buildSetEncounter(zone, groups)
@@ -619,7 +619,10 @@ export class GameEngine extends BaseGameEngine {
 						!keepOnWin &&
 						!stayOnFlee &&
 						Math.random() * 100 < chance
-					if (outcome === 'won') g.markBeaten(barrier.uid)
+					if (outcome === 'won') {
+						g.markBeaten(barrier.uid)
+						onWin?.()
+					}
 					if ((outcome === 'won' && !keepOnWin) || leaves) {
 						g.setRuntimePlacements(
 							removePlacement(g.runtimePlacements, barrier.pos, barrier.uid),

@@ -90,6 +90,7 @@ export interface InteractionHost {
 			keepOnWin?: boolean
 			stayOnFlee?: boolean
 			fleeText?: string
+			onWin?: () => void // run on a win only, never a flee
 		},
 	) => void
 	/**
@@ -450,6 +451,7 @@ export class InteractionEngine {
 					console.warn('[Interaction] SPAWN_MONSTER has no groups')
 					return
 				}
+				const { winFlag } = value
 				host.startEncounter(
 					value.groups,
 					{ pos, uid: placement.uid },
@@ -457,6 +459,15 @@ export class InteractionEngine {
 						keepOnWin: value.keepOnWin,
 						stayOnFlee: value.stayOnFlee,
 						fleeText: value.fleeText,
+						onWin:
+							winFlag &&
+							(() =>
+								host.setFlag(
+									placement,
+									winFlag.flag,
+									winFlag.flagType,
+									undefined,
+								)),
 					},
 				)
 				return
