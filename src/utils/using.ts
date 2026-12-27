@@ -36,9 +36,10 @@ export const checkUseCondition = (
 				? undefined
 				: countCarried(user, condition.itemId) >= condition.amount
 		// These read a placement, which a carried item doesn't have (flags are
-		// the placement's own, [Interactions 17]).
+		// the placement's own, [Interactions 17]). Nor does it read the party.
 		case 'FLAG_SET':
 		case 'ENCOUNTER_BEATEN':
+		case 'NPC_IN_PARTY':
 			return undefined
 	}
 }

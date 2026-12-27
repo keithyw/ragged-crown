@@ -29,6 +29,7 @@ import {
 	takeFromInventory,
 } from '@/utils/inventory'
 import { addCurrency } from '@/utils/currency'
+import { recruitId } from '@/utils/recruits'
 import { completeQualifiers, qualifiedName } from '@/utils/qualifiers'
 import { CURRENCIES } from '@/constants'
 import { hasStatus, isDown } from '@/utils/status'
@@ -289,6 +290,10 @@ export class InteractionEngine {
 			// The placement the interaction is on ([Currency 17]).
 			case 'ENCOUNTER_BEATEN':
 				return host.isBeaten(placement.uid)
+			case 'NPC_IN_PARTY': {
+				const id = recruitId(condition.npcId)
+				return host.getParty().some((c) => c.id === id)
+			}
 			case 'HAS_ITEM': {
 				let wanted: { itemId?: string; amount?: number }
 				if (condition.custom) {
