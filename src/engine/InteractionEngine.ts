@@ -1,7 +1,7 @@
 import type {
 	Action,
 	CellKey,
-	Condition,
+	ConditionLeaf,
 	FlagType,
 	DifficultyConfig,
 	EncounterGroup,
@@ -39,6 +39,7 @@ import {
 	giveEntries,
 	isExhausted,
 	resolveInteraction,
+	conditionLeaves,
 	rollGives,
 	runKey,
 } from '@/utils/interactions'
@@ -196,7 +197,7 @@ export class InteractionEngine {
 		const found = this.activeInteractions(on, pos, defs, host)
 		if (!found) return 'none'
 		return found.candidates.some((i) =>
-			i.conditions?.some((c) => c.type === 'HAS_ITEM'),
+			i.conditions?.flatMap(conditionLeaves).some((c) => c.type === 'HAS_ITEM'),
 		)
 			? 'character'
 			: 'free'
@@ -271,12 +272,12 @@ export class InteractionEngine {
 	// A condition that can't be evaluated fails, so the fallback interaction is
 	// tried.
 	private conditionPasses(
-		condition: Condition,
+		condition: ConditionLeaf,
 		host: InteractionHost,
 		placement: Placement,
 		actor?: PlayerCharacter,
 		picked?: string,
-	): boolean {
+	): boolean | undefined {
 		switch (condition.type) {
 			case 'FLAG_SET':
 				return this.isFlagSet(
@@ -285,18 +286,9 @@ export class InteractionEngine {
 					condition.flag,
 					condition.flagType,
 				)
-			case 'FLAG_NOT_SET':
-				return !this.isFlagSet(
-					host,
-					placement,
-					condition.flag,
-					condition.flagType,
-				)
 			// The placement the interaction is on ([Currency 17]).
 			case 'ENCOUNTER_BEATEN':
 				return host.isBeaten(placement.uid)
-			case 'ENCOUNTER_NOT_BEATEN':
-				return !host.isBeaten(placement.uid)
 			case 'HAS_ITEM': {
 				let wanted: { itemId?: string; amount?: number }
 				if (condition.custom) {
@@ -307,7 +299,7 @@ export class InteractionEngine {
 				} else {
 					wanted = condition
 				}
-				if (!wanted.itemId) return false
+				if (!wanted.itemId) return undefined
 				const itemId = wanted.itemId
 				// Using an item on something checks the one picked ([Game 32]).
 				if (picked !== undefined && picked !== itemId) return false

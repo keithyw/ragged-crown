@@ -1,6 +1,7 @@
 import type {
 	Action,
 	Condition,
+	ConditionLeaf,
 	GiveEntry,
 	Interaction,
 	InteractionType,
@@ -116,14 +117,52 @@ export interface Resolution {
 	failed: Interaction[]
 }
 
+/**
+ * A single check's answer: undefined when it can't be evaluated (a custom item
+ * left blank), which fails, inside a NOT too.
+ */
+export type LeafCheck = (leaf: ConditionLeaf) => boolean | undefined
+
+/** Applies NOT, ALL and ANY around the single checks (tools DATA-MODEL 4.3). */
+export const passesCondition = (
+	condition: Condition,
+	check: LeafCheck,
+): boolean => {
+	switch (condition.type) {
+		case 'NOT':
+			return check(condition.condition) === false
+		case 'ALL':
+			return condition.conditions.every((c) => passesCondition(c, check))
+		case 'ANY':
+			return condition.conditions.some((c) => passesCondition(c, check))
+		default:
+			return check(condition) === true
+	}
+}
+
+/** The single checks inside a condition, however they are wrapped. */
+export const conditionLeaves = (c: Condition): ConditionLeaf[] => {
+	switch (c.type) {
+		case 'NOT':
+			return [c.condition]
+		case 'ALL':
+		case 'ANY':
+			return c.conditions.flatMap(conditionLeaves)
+		default:
+			return [c]
+	}
+}
+
 /** Picks the interaction to run: the first whose conditions all pass. */
 export const resolveInteraction = (
 	candidates: Interaction[],
-	conditionPasses: (condition: Condition) => boolean,
+	check: LeafCheck,
 ): Resolution => {
 	const failed: Interaction[] = []
 	for (const interaction of candidates) {
-		if ((interaction.conditions ?? []).every(conditionPasses)) {
+		if (
+			(interaction.conditions ?? []).every((c) => passesCondition(c, check))
+		) {
 			return { run: interaction, failed }
 		}
 		failed.push(interaction)

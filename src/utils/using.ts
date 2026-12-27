@@ -1,4 +1,4 @@
-import type { Condition, Interaction, ItemDef } from '@shared/types'
+import type { ConditionLeaf, Interaction, ItemDef } from '@shared/types'
 import type { InventoryEntry, PlayerCharacter } from '@/types'
 import { countCarried, removeFromInventory } from './inventory'
 import { applyStatChange } from './stats'
@@ -25,24 +25,21 @@ export const spriteOf = (
 ): string | undefined =>
 	(entry.light?.minutes ? def?.litSpriteId : undefined) ?? def?.spriteId
 
-/** Whether a use's condition holds. HAS_ITEM reads the user's own pack. */
-export const passesUseCondition = (
-	condition: Condition,
+/** Answers a use's single check. HAS_ITEM reads the user's own pack. */
+export const checkUseCondition = (
+	condition: ConditionLeaf,
 	user: PlayerCharacter,
-): boolean => {
+): boolean | undefined => {
 	switch (condition.type) {
 		case 'HAS_ITEM':
-			return (
-				!condition.custom &&
-				countCarried(user, condition.itemId) >= condition.amount
-			)
+			return condition.custom
+				? undefined
+				: countCarried(user, condition.itemId) >= condition.amount
 		// These read a placement, which a carried item doesn't have (flags are
 		// the placement's own, [Interactions 17]).
 		case 'FLAG_SET':
-		case 'FLAG_NOT_SET':
 		case 'ENCOUNTER_BEATEN':
-		case 'ENCOUNTER_NOT_BEATEN':
-			return false
+			return undefined
 	}
 }
 

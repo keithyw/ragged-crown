@@ -85,7 +85,7 @@ import {
 	failureMessage,
 	isExhausted,
 	nextUseChoice,
-	passesUseCondition,
+	checkUseCondition,
 	refillableLights,
 	resolveInteraction,
 	runUse,
@@ -1519,7 +1519,7 @@ export class GameEngine extends BaseGameEngine {
 		)
 		if (uses.length === 0) return refuse("That can't be used.")
 		const { run, failed } = resolveInteraction(uses, (c) =>
-			passesUseCondition(c, user),
+			checkUseCondition(c, user),
 		)
 		if (!run) {
 			return refuse(failureMessage(failed, def) ?? 'Nothing happens.')
