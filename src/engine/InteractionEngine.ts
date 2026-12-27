@@ -172,9 +172,10 @@ export class InteractionEngine {
 		pos: Position,
 		defs: DefLookup,
 		host: InteractionHost,
+		target?: Placement,
 	) {
 		const stack = host.getPlacements()[cellKey(pos.x, pos.y)]
-		const top = stack?.[stack.length - 1]
+		const top = target ?? stack?.[stack.length - 1]
 		if (!top) return undefined
 		const def = lookupPlacementDef(defs, top)
 		// A used-up interaction is skipped from then on (DATA-MODEL 4.2).
@@ -218,8 +219,9 @@ export class InteractionEngine {
 		host: InteractionHost,
 		actor?: PlayerCharacter,
 		picked?: string,
+		target?: Placement, // instead of the top of the cell
 	): boolean {
-		const found = this.activeInteractions(on, pos, defs, host)
+		const found = this.activeInteractions(on, pos, defs, host, target)
 		if (!found) return false
 		const { top, def, candidates } = found
 
@@ -255,6 +257,27 @@ export class InteractionEngine {
 			host.log(`> ${failureMessage(failed, def) ?? 'Nothing happens.'}`)
 		}
 		return true
+	}
+
+	/**
+	 * Whether a portal takes the party (tools DATA-MODEL 1.3): it does with no
+	 * ENTER interaction, or when one passes, which then runs. Otherwise the hint
+	 * is logged. The portal is named because something may lie on top of it.
+	 */
+	public passesEntry(
+		portal: Placement,
+		pos: Position,
+		defs: DefLookup,
+		host: InteractionHost,
+	): boolean {
+		const found = this.activeInteractions('ENTER', pos, defs, host, portal)
+		if (!found) return true
+		// Checked before it runs, since its actions may change the answer.
+		const { run } = resolveInteraction(found.candidates, (c) =>
+			this.conditionPasses(c, host, portal),
+		)
+		this.trigger('ENTER', pos, defs, host, undefined, undefined, portal)
+		return !!run
 	}
 
 	// A flag is set once it has a value other than false.

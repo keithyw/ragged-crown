@@ -1751,6 +1751,15 @@ export class GameEngine extends BaseGameEngine {
 		} else {
 			target = destination
 		}
+		// A gated portal stays shut until its conditions pass.
+		const passes = this.interactiveEngine.passesEntry(
+			portal,
+			store.playerPosition,
+			useContentStore.getState(),
+			this.interactionHost(),
+		)
+		if (!passes) return
+
 		const leftFrom = {
 			zoneId: store.currentZone._id,
 			pos: store.playerPosition,
