@@ -65,9 +65,12 @@ export const WEAPON_GROUPS: Record<
 export const ARMOR_GROUPS: Record<ArmorGroup, Group<ArmorMaterialCategory>> = {
 	body: {
 		types: ['head', 'chest', 'legs', 'hands', 'feet', 'shoulders'],
-		categories: ['cloth', 'leather', 'fur'],
+		categories: ['cloth', 'leather', 'fur', 'metal'],
 	},
-	wrists: { types: ['wrists'], categories: ['cloth', 'leather', 'fur'] },
+	wrists: {
+		types: ['wrists'],
+		categories: ['cloth', 'leather', 'fur', 'metal'],
+	},
 	belt: { types: ['belt'], categories: ['cloth', 'leather'] },
 	cloak: { types: ['cloak'], categories: ['cloth', 'leather', 'fur'] },
 	shield: { types: ['shield'], categories: ['wood'] },
