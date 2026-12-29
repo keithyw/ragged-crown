@@ -31,6 +31,11 @@ const ATTRIBUTE_KEYS: (keyof Attributes)[] = [
 	'constitution',
 ]
 
+const allOf = (value: number) =>
+	Object.fromEntries(
+		ATTRIBUTE_KEYS.map((key) => [key, value]),
+	) as unknown as Attributes
+
 const ATTRIBUTE_DESCRIPTIONS: Record<keyof Attributes, string> = {
 	strength: STR_DESC,
 	dexterity: DEX_DESC,
@@ -39,6 +44,21 @@ const ATTRIBUTE_DESCRIPTIONS: Record<keyof Attributes, string> = {
 	personality: PER_DESC,
 	speed: SPD_DESC,
 	constitution: CON_DESC,
+}
+
+// The one screen for spending points on attributes in bulk, whoever grants
+// them: character creation here, a first class at a trainer ([Trainers 5]).
+interface AttributeAllocatorProps {
+	values: Attributes
+	min: Attributes
+	max: Attributes
+	// Every point of `values` comes out of this; what is left is to be spent.
+	total: number
+	continueLabel?: string
+	onChange: (values: Attributes) => void
+	onContinue: () => void
+	onBack: () => void
+	onCancel: () => void
 }
 
 export const CharacterAttributesStep = ({
@@ -56,22 +76,43 @@ export const CharacterAttributesStep = ({
 		[storeAttributes],
 	)
 
+	return (
+		<AttributeAllocator
+			values={draftAttributes}
+			min={allOf(MIN_STAT)}
+			max={allOf(MAX_STAT)}
+			// The pool is what can be spent above 10 in every attribute.
+			total={STARTING_POOL + DEFAULT_STAT * ATTRIBUTE_KEYS.length}
+			onChange={(attributes) => updateDraft({ attributes })}
+			onContinue={nextStep}
+			onBack={prevStep}
+			onCancel={onCancel}
+		/>
+	)
+}
+
+export const AttributeAllocator = ({
+	values,
+	min,
+	max,
+	total,
+	continueLabel = 'Next',
+	onChange,
+	onContinue,
+	onBack,
+	onCancel,
+}: AttributeAllocatorProps) => {
 	const [selectedIndex, setSelectedIndex] = useState(0)
 	const [error, setError] = useState<string | null>(null)
 
-	// Calculate points spent relative to base 10 across all stats
-	// may eventually want to put this into a utility file
-	const pointsSpent = Object.values(draftAttributes).reduce(
-		(acc, val) => acc + (val - DEFAULT_STAT),
-		0,
-	)
-	const remainingPoints = STARTING_POOL - pointsSpent
+	const remainingPoints =
+		total - ATTRIBUTE_KEYS.reduce((sum, key) => sum + values[key], 0)
 
 	const activeKey = ATTRIBUTE_KEYS[selectedIndex]
 
 	const handleModifyStat = useCallback(
 		(delta: number) => {
-			const currentValue = draftAttributes[activeKey]
+			const currentValue = values[activeKey]
 			const newValue = currentValue + delta
 
 			if (delta > 0) {
@@ -79,26 +120,21 @@ export const CharacterAttributesStep = ({
 					setError('No remaining attribute points available.')
 					return
 				}
-				if (newValue > MAX_STAT) {
-					setError(`Attribute cannot exceed maximum of ${MAX_STAT}.`)
+				if (newValue > max[activeKey]) {
+					setError(`Attribute cannot exceed maximum of ${max[activeKey]}.`)
 					return
 				}
 			} else if (delta < 0) {
-				if (newValue < MIN_STAT) {
-					setError(`Attribute cannot fall below minimum of ${MIN_STAT}.`)
+				if (newValue < min[activeKey]) {
+					setError(`Attribute cannot fall below minimum of ${min[activeKey]}.`)
 					return
 				}
 			}
 
 			setError(null)
-			updateDraft({
-				attributes: {
-					...draftAttributes,
-					[activeKey]: newValue,
-				},
-			})
+			onChange({ ...values, [activeKey]: newValue })
 		},
-		[activeKey, draftAttributes, remainingPoints, updateDraft],
+		[activeKey, values, min, max, remainingPoints, onChange],
 	)
 
 	const handleContinue = useCallback(() => {
@@ -107,8 +143,8 @@ export const CharacterAttributesStep = ({
 			return
 		}
 		setError(null)
-		nextStep()
-	}, [nextStep, remainingPoints])
+		onContinue()
+	}, [onContinue, remainingPoints])
 
 	useEffect(() => {
 		const unbind = inputManager.registerHandler((key) => {
@@ -144,17 +180,17 @@ export const CharacterAttributesStep = ({
 				return true
 			}
 
-			return false
+			if (key === 'Escape') {
+				onBack()
+				return true
+			}
+
+			// Nothing underneath gets a key while this screen is up.
+			return true
 		})
 
 		return () => unbind()
-	}, [
-		draftAttributes,
-		handleContinue,
-		handleModifyStat,
-		selectedIndex,
-		remainingPoints,
-	])
+	}, [handleContinue, handleModifyStat, onBack])
 
 	return (
 		<div className='w-full max-w-md space-y-4 font-mono'>
@@ -183,7 +219,7 @@ export const CharacterAttributesStep = ({
 			<div className='space-y-1.5'>
 				{ATTRIBUTE_KEYS.map((key, idx) => {
 					const isSelected = idx === selectedIndex
-					const value = draftAttributes[key]
+					const value = values[key]
 
 					return (
 						<div
@@ -248,7 +284,7 @@ export const CharacterAttributesStep = ({
 			<div className='flex justify-between space-x-3 pt-1'>
 				<button
 					type='button'
-					onClick={prevStep}
+					onClick={onBack}
 					className='w-1/3 rounded border border-slate-700 bg-slate-900 p-2 text-xs font-bold text-slate-400 hover:border-slate-500 hover:text-slate-200'
 				>
 					&lt; Back
@@ -265,7 +301,7 @@ export const CharacterAttributesStep = ({
 					onClick={handleContinue}
 					className='w-1/3 rounded border border-amber-500 bg-amber-950/50 p-2 text-xs font-bold text-amber-400 hover:bg-amber-500 hover:text-slate-950'
 				>
-					Next [ ENTER ]
+					{continueLabel} [ ENTER ]
 				</button>
 			</div>
 

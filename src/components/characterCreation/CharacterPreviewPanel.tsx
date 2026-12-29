@@ -1,9 +1,18 @@
 import { useCharacterCreationStore } from '@/store/useCharacterCreationStore'
 import { useContentStore } from '@/store/useContentStore'
+import type { PlayerCharacter } from '@/types'
 import { levelText, raceName } from '@/utils'
 
-export const CharacterPreviewPanel = () => {
-	const draft = useCharacterCreationStore((state) => state.draft)
+interface CharacterPreviewPanelProps {
+	// An existing character to show in place of the creation draft.
+	character?: PlayerCharacter
+}
+
+export const CharacterPreviewPanel = ({
+	character,
+}: CharacterPreviewPanelProps) => {
+	const creationDraft = useCharacterCreationStore((state) => state.draft)
+	const draft = character ?? creationDraft
 	const attributes = draft.attributes
 	const races = useContentStore((state) => state.races)
 
@@ -12,7 +21,7 @@ export const CharacterPreviewPanel = () => {
 			{/* Panel Header */}
 			<div className='border-b border-slate-700 pb-2 text-center'>
 				<h3 className='text-xs font-bold tracking-widest text-amber-500 uppercase'>
-					DRAFT CHARACTER
+					{character ? 'CHARACTER' : 'DRAFT CHARACTER'}
 				</h3>
 			</div>
 
