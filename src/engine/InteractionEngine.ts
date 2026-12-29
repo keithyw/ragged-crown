@@ -34,6 +34,7 @@ import { completeQualifiers, qualifiedName } from '@/utils/qualifiers'
 import { CURRENCIES } from '@/constants'
 import { hasStatus, isDown } from '@/utils/status'
 import { applyStatChange, type ModifyAttribute } from '@/utils/stats'
+import { useContentStore } from '@/store/useContentStore'
 import {
 	failureMessage,
 	gatherInteractions,
@@ -701,7 +702,11 @@ export class InteractionEngine {
 
 		const changed = new Map<string, PlayerCharacter>()
 		for (const character of targets) {
-			const change = applyStatChange(character, action)
+			const change = applyStatChange(
+				character,
+				action,
+				useContentStore.getState().classes,
+			)
 			if (!change) {
 				// level: not built yet.
 				console.warn(

@@ -9,7 +9,7 @@ import {
 	RESET_STAT,
 	STARTING_CLASS_POINTS,
 } from '@/constants/player'
-import { maxHitPoints } from './stats'
+import { withHitPointChange } from './stats'
 import { bronzeOf, wealth, type Price } from './trade'
 
 // Taking a class and buying skills at a trainer ([Trainers 12], tools DATA-MODEL.md 24.5).
@@ -80,30 +80,24 @@ export const attributeSpread = (
 }
 
 /**
- * The character with new attributes. Hit points move with constitution; one
- * who is down stays down.
+ * The character at level 1 in the class, with the attributes chosen alongside
+ * it ([Trainers 5]). Their XP moves into the class, and hit points follow.
  */
-export const withAttributes = (
-	character: PlayerCharacter,
-	attributes: Attributes,
-): PlayerCharacter => {
-	const change = maxHitPoints(attributes) - maxHitPoints(character.attributes)
-	const max = Math.max(1, character.hp.max + change)
-	const current =
-		character.hp.current > 0
-			? Math.max(1, Math.min(max, character.hp.current + change))
-			: character.hp.current
-	return { ...character, attributes, hp: { current, max } }
-}
-
-/** The character at level 1 in the class; their XP moves into it. */
 export const withClass = (
 	character: PlayerCharacter,
 	classId: string,
-): PlayerCharacter => ({
-	...character,
-	classes: [{ classId, level: 1, xp: character.xp }],
-})
+	classDefs: Map<string, CharacterClass>,
+	attributes = character.attributes,
+): PlayerCharacter =>
+	withHitPointChange(
+		character,
+		{
+			...character,
+			attributes,
+			classes: [{ classId, level: 1, xp: character.xp }],
+		},
+		classDefs,
+	)
 
 /**
  * Why this character can't buy this skill, or undefined if they can.

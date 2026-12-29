@@ -1557,6 +1557,7 @@ export class GameEngine extends BaseGameEngine {
 			use,
 			choices,
 			useContentStore.getState().items,
+			useContentStore.getState().classes,
 		)
 		store.setParty(result.party)
 		if (result.used) store.recordRun(`${uid}:${use.id}`)

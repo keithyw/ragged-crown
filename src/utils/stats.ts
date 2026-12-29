@@ -1,8 +1,9 @@
-import type { Action, CharacterStat } from '@shared/types'
+import type { Action, CharacterClass, CharacterStat } from '@shared/types'
 import type { Attributes, PlayerCharacter } from '@/types'
 import { ATTRIBUTE_EFFECTS, DEFAULT_HP } from '@/constants'
 import type { ModifierTable } from '@/constants'
 import { addXp } from './character'
+import { isRecruit } from './recruits'
 import { hasStatus, withoutStatus } from './status'
 
 export type ModifyAttribute = Extract<Action, { type: 'MODIFY_ATTRIBUTE' }>
@@ -34,8 +35,9 @@ export interface StatChange {
 export const applyStatChange = (
 	character: PlayerCharacter,
 	action: ModifyAttribute,
+	classDefs: ClassDefs,
 ): StatChange | undefined => {
-	const change = changeStat(character, action)
+	const change = changeStat(character, action, classDefs)
 	if (!change) return change
 	// Any healing brings an unconscious character round ([Status 3]).
 	const next = change.character
@@ -54,6 +56,7 @@ export const applyStatChange = (
 const changeStat = (
 	character: PlayerCharacter,
 	action: ModifyAttribute,
+	classDefs: ClassDefs,
 ): StatChange | undefined => {
 	const { attribute, amount } = action
 	const name = character.name
@@ -92,19 +95,16 @@ const changeStat = (
 		const key = attribute as keyof Attributes
 		const value = Math.max(0, character.attributes[key] + amount)
 		const attributes = { ...character.attributes, [key]: value }
-		let next = { ...character, attributes }
 		let message = `${name}'s ${attribute} ${amount >= 0 ? 'rises' : 'falls'} by ${Math.abs(amount)}.`
-		// Constitution moves the maximum hit points with it, and the current
-		// value by the same amount ([Attributes 4]).
-		if (key === 'constitution') {
-			const change =
-				maxHitPoints(attributes) - maxHitPoints(character.attributes)
-			if (change !== 0) {
-				const max = Math.max(1, character.hp.max + change)
-				const current = clamp(character.hp.current + change, 0, max)
-				next = { ...next, hp: { current, max } }
-				message += ` Max HP ${change > 0 ? 'rises' : 'falls'} by ${Math.abs(change)}.`
-			}
+		// Constitution moves the maximum hit points with it ([Attributes 4]).
+		const next = withHitPointChange(
+			character,
+			{ ...character, attributes },
+			classDefs,
+		)
+		const change = next.hp.max - character.hp.max
+		if (change !== 0) {
+			message += ` Max HP ${change > 0 ? 'rises' : 'falls'} by ${Math.abs(change)}.`
 		}
 		return { character: next, message }
 	}
@@ -123,12 +123,54 @@ export const tableModifier = (table: ModifierTable, value: number): number => {
 
 /**
  * A new character's maximum hit points ([Attributes 4]): a flat `DEFAULT_HP`
- * plus what constitution adds or takes away. Never below 1. Class hit points
- * come later.
+ * plus what constitution adds or takes away. Never below 1. A PC keeps these
+ * on taking a class.
  */
 export const maxHitPoints = (attributes: Attributes): number =>
-	Math.max(
-		1,
-		DEFAULT_HP +
-			tableModifier(ATTRIBUTE_EFFECTS.constitution.hp, attributes.constitution),
+	Math.max(1, DEFAULT_HP + conHpBonus(attributes))
+
+const conHpBonus = ({ constitution }: Attributes): number =>
+	tableModifier(ATTRIBUTE_EFFECTS.constitution.hp, constitution)
+
+type ClassDefs = Map<string, Pick<CharacterClass, 'hpPerLevel'>>
+
+/**
+ * The hit points classes give ([Classes 17], tools DATA-MODEL.md 21.2): each
+ * level is the class's number plus the constitution bonus. With several classes
+ * each gives half, and the total is rounded down once.
+ */
+export const classHitPoints = (
+	{ classes = [], attributes }: PlayerCharacter,
+	classDefs: ClassDefs,
+): number => {
+	const total = classes.reduce(
+		(sum, c) =>
+			sum +
+			c.level *
+				((classDefs.get(c.classId)?.hpPerLevel ?? 0) + conHpBonus(attributes)),
+		0,
 	)
+	return classes.length > 1 ? Math.floor(total / 2) : total
+}
+
+/**
+ * `after` (new attributes or classes) with its hit points moved by what that is
+ * worth over `before`. A recruit never had level 0, so only their classes count.
+ * One who is down stays down.
+ */
+export const withHitPointChange = (
+	before: PlayerCharacter,
+	after: PlayerCharacter,
+	classDefs: ClassDefs,
+): PlayerCharacter => {
+	const built = (c: PlayerCharacter) =>
+		(isRecruit(c) ? 0 : maxHitPoints(c.attributes)) +
+		classHitPoints(c, classDefs)
+	const change = built(after) - built(before)
+	const max = Math.max(1, before.hp.max + change)
+	const current =
+		before.hp.current > 0
+			? clamp(before.hp.current + change, 1, max)
+			: before.hp.current
+	return { ...after, hp: { current, max } }
+}

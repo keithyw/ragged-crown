@@ -192,11 +192,16 @@ export const castSpell = (
 	}
 	for (const use of spell.effects) {
 		if (!targetId || !hasType(use, 'HEALING', content)) continue
-		const change = applyStatChange(members.get(targetId)!, {
-			type: 'MODIFY_ATTRIBUTE',
-			attribute: 'hp',
-			amount: rollAmount(use, level, rand),
-		})
+		const change = applyStatChange(
+			members.get(targetId)!,
+			{
+				type: 'MODIFY_ATTRIBUTE',
+				attribute: 'hp',
+				amount: rollAmount(use, level, rand),
+			},
+			// Only constitution needs the class definitions.
+			new Map(),
+		)
 		if (!change) continue
 		members.set(targetId, change.character)
 		messages.push(change.message)

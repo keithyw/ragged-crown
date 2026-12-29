@@ -32,7 +32,6 @@ import {
 	sellableEntries,
 	skillRefusal,
 	unitPrice,
-	withAttributes,
 	withClass,
 	withSkill,
 	type Price,
@@ -149,7 +148,8 @@ class TradeEngine {
 		const game = useGameStore.getState()
 		const placement = placementByUid(game.trainer?.uid ?? '')
 		const character = game.party.find((c) => c.id === characterId)
-		const def = useContentStore.getState().classes.get(classId)
+		const { classes } = useContentStore.getState()
+		const def = classes.get(classId)
 		if (!character || !def || !placement?.classIds?.includes(classId)) {
 			return { problem: 'That is not taught here.' }
 		}
@@ -159,10 +159,7 @@ class TradeEngine {
 			classPointsLeft(game.globalFlags),
 		)
 		if (problem) return { problem }
-		const classed = withClass(character, classId)
-		this.replaceCharacter(
-			attributes ? withAttributes(classed, attributes) : classed,
-		)
+		this.replaceCharacter(withClass(character, classId, classes, attributes))
 		const spent = game.globalFlags.classPointsSpent
 		game.setGlobalFlag(
 			'classPointsSpent',

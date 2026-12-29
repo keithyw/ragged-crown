@@ -1,4 +1,9 @@
-import type { ConditionLeaf, Interaction, ItemDef } from '@shared/types'
+import type {
+	CharacterClass,
+	ConditionLeaf,
+	Interaction,
+	ItemDef,
+} from '@shared/types'
 import type { InventoryEntry, PlayerCharacter } from '@/types'
 import { countCarried, removeFromInventory } from './inventory'
 import { applyStatChange } from './stats'
@@ -131,6 +136,7 @@ export const runUse = (
 	use: Interaction,
 	choices: UseChoices,
 	items: Items,
+	classes: Map<string, CharacterClass>,
 ): UseResult => {
 	const members = new Map(party.map((c) => [c.id, c]))
 	const messages: string[] = []
@@ -180,7 +186,7 @@ export const runUse = (
 						messages.push(`${target.name} is dead.`)
 						continue
 					}
-					const change = applyStatChange(target, action)
+					const change = applyStatChange(target, action, classes)
 					if (!change) {
 						console.warn(`[Use] ${action.attribute} is not implemented`)
 						continue
