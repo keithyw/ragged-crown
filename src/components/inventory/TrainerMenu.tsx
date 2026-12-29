@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { MerchantDef } from '@shared/types'
 import { CURRENCY_VALUES } from '@/constants'
+import { AttributeOffer } from './AttributeOffer'
 import { inputManager, tradeEngine } from '@/engine'
 import { useContentStore } from '@/store/useContentStore'
 import { useGameStore } from '@/store/useGameStore'
@@ -8,7 +9,9 @@ import {
 	classPointsLeft,
 	classRefusal,
 	cn,
+	isRecruit,
 	levelText,
+	raceRef,
 	skillRefusal,
 	unitPrice,
 	wealth,
@@ -43,10 +46,16 @@ export const TrainerMenu = () => {
 	const entities = useContentStore((state) => state.entities)
 	const classes = useContentStore((state) => state.classes)
 	const skills = useContentStore((state) => state.skills)
+	const races = useContentStore((state) => state.races)
 
 	const [charIndex, setCharIndex] = useState(0)
 	const [cursor, setCursor] = useState(0)
 	const [message, setMessage] = useState('')
+	// A first class waiting on the attribute choice ([Trainers 5]).
+	const [offer, setOffer] = useState<{
+		characterId: string
+		classId: string
+	} | null>(null)
 
 	const members = useMemo(
 		() => [...party].sort((a, b) => a.order - b.order),
@@ -94,7 +103,8 @@ export const TrainerMenu = () => {
 	const at = Math.min(cursor, Math.max(0, rows.length - 1))
 
 	useEffect(() => {
-		if (!trainer || !character) return
+		// The offer takes the keys while it is open.
+		if (!trainer || !character || offer) return
 		const unbind = inputManager.registerHandler((key) => {
 			if (key === 'Escape') {
 				tradeEngine.closeTrainer()
@@ -107,6 +117,12 @@ export const TrainerMenu = () => {
 				setCursor((c) => Math.min(rows.length - 1, c + 1))
 			} else if (key === 'Enter' && rows[at]) {
 				const { kind, id } = rows[at]
+				const { refusal } = rows[at]
+				if (kind === 'class' && !refusal && !isRecruit(character)) {
+					setOffer({ characterId: character.id, classId: id })
+					setMessage('')
+					return true
+				}
 				const result =
 					kind === 'class'
 						? tradeEngine.takeClass(character.id, id)
@@ -116,9 +132,31 @@ export const TrainerMenu = () => {
 			return true
 		})
 		return () => unbind()
-	}, [trainer, character, members, rows, at])
+	}, [trainer, character, members, rows, at, offer])
 
 	if (!trainer || !character) return null
+
+	const offered = offer ? classes.get(offer.classId) : undefined
+	const student = members.find((m) => m.id === offer?.characterId)
+	if (offered && student) {
+		return (
+			<AttributeOffer
+				character={student}
+				race={races.get(raceRef(races, student.raceId))}
+				taken={offered}
+				onCancel={() => setOffer(null)}
+				onConfirm={(attributes) => {
+					const result = tradeEngine.takeClass(
+						student.id,
+						offer!.classId,
+						attributes,
+					)
+					setMessage('problem' in result ? result.problem : '')
+					setOffer(null)
+				}}
+			/>
+		)
+	}
 
 	return (
 		<div className='fixed inset-x-3 bottom-3 z-40 max-h-[55vh] overflow-y-auto rounded border-2 border-amber-500 bg-slate-900 p-4 font-mono text-sm shadow-2xl'>

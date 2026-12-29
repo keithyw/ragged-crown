@@ -14,6 +14,13 @@ export const DEFAULT_SP = 0
 export const STARTING_XP = -500
 /** The party's class points until a quest sets `classPoints` ([Classes 10]). */
 export const STARTING_CLASS_POINTS = 2
+/** The one-time offer with a first class ([Trainers 5]): keep and add, or reset. */
+export const KEEP_BONUS_POINTS = 24
+export const RESET_STAT = 12
+export const RESET_POINTS = 20
+/** A race's creation limits where it sets none (tools DATA-MODEL.md 15). */
+export const RACE_MIN_STAT = 3
+export const RACE_MAX_STAT = 18
 /** A new character's age is rolled between these, inclusive ([Time 10]). */
 export const STARTING_AGE_MIN = 15
 export const STARTING_AGE_MAX = 18

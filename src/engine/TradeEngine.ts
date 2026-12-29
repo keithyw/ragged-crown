@@ -32,11 +32,12 @@ import {
 	sellableEntries,
 	skillRefusal,
 	unitPrice,
+	withAttributes,
 	withClass,
 	withSkill,
 	type Price,
 } from '@/utils'
-import type { MerchantRuntime, PlayerCharacter } from '@/types'
+import type { Attributes, MerchantRuntime, PlayerCharacter } from '@/types'
 
 // Trading with a placed merchant ([Merchants 6], tools DATA-MODEL.md 24). The
 // pure parts are in `utils/trade.ts`; this applies them to the stores. A
@@ -136,8 +137,15 @@ class TradeEngine {
 		useGameStore.getState().setTrainer(null)
 	}
 
-	/** The character takes a class the trainer offers; free for now ([Trainers 12]). */
-	public takeClass(characterId: string, classId: string): TradeResult {
+	/**
+	 * The character takes a class the trainer offers; free for now
+	 * ([Trainers 12]). `attributes` is what they chose with it ([Trainers 5]).
+	 */
+	public takeClass(
+		characterId: string,
+		classId: string,
+		attributes?: Attributes,
+	): TradeResult {
 		const game = useGameStore.getState()
 		const placement = placementByUid(game.trainer?.uid ?? '')
 		const character = game.party.find((c) => c.id === characterId)
@@ -151,7 +159,10 @@ class TradeEngine {
 			classPointsLeft(game.globalFlags),
 		)
 		if (problem) return { problem }
-		this.replaceCharacter(withClass(character, classId))
+		const classed = withClass(character, classId)
+		this.replaceCharacter(
+			attributes ? withAttributes(classed, attributes) : classed,
+		)
 		const spent = game.globalFlags.classPointsSpent
 		game.setGlobalFlag(
 			'classPointsSpent',
