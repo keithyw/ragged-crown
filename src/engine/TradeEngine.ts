@@ -15,6 +15,8 @@ import {
 	addCurrency,
 	addToInventory,
 	bronzeOf,
+	classPointsLeft,
+	classRefusal,
 	completeQualifiers,
 	dayOf,
 	fitsInInventory,
@@ -27,7 +29,10 @@ import {
 	sameQualifiers,
 	rollStock,
 	sellableEntries,
+	skillRefusal,
 	unitPrice,
+	withClass,
+	withSkill,
 	type Price,
 } from '@/utils'
 import type { MerchantRuntime, PlayerCharacter } from '@/types'
@@ -110,6 +115,10 @@ class TradeEngine {
 			store.setTavern({ uid: placement.uid })
 			return
 		}
+		if (merchant.merchantType === 'trainer') {
+			store.setTrainer({ uid: placement.uid })
+			return
+		}
 		if (!TRADES_GOODS.includes(merchant.merchantType)) {
 			store.addLog(`> ${merchant.name} has nothing to trade yet.`)
 			return
@@ -120,6 +129,60 @@ class TradeEngine {
 
 	public close(): void {
 		useGameStore.getState().setTrade(null)
+	}
+
+	public closeTrainer(): void {
+		useGameStore.getState().setTrainer(null)
+	}
+
+	/** The character takes a class the trainer offers; free for now ([Trainers 12]). */
+	public takeClass(characterId: string, classId: string): TradeResult {
+		const game = useGameStore.getState()
+		const placement = placementByUid(game.trainer?.uid ?? '')
+		const character = game.party.find((c) => c.id === characterId)
+		const def = useContentStore.getState().classes.get(classId)
+		if (!character || !def || !placement?.classIds?.includes(classId)) {
+			return { problem: 'That is not taught here.' }
+		}
+		const problem = classRefusal(
+			character,
+			def,
+			classPointsLeft(game.globalFlags),
+		)
+		if (problem) return { problem }
+		this.replaceCharacter(withClass(character, classId))
+		const spent = game.globalFlags.classPointsSpent
+		game.setGlobalFlag(
+			'classPointsSpent',
+			(typeof spent === 'number' ? spent : 0) + def.pointCost,
+		)
+		game.addLog(`> ${character.name} is now a level 1 ${def.name}.`)
+		return { ok: true }
+	}
+
+	/** The character buys a skill at this trainer's price ([Trainers 12]). */
+	public buySkill(characterId: string, skillId: string): TradeResult {
+		const game = useGameStore.getState()
+		const placement = placementByUid(game.trainer?.uid ?? '')
+		const character = game.party.find((c) => c.id === characterId)
+		const { skills, classes } = useContentStore.getState()
+		const skill = skills.get(skillId)
+		if (!character || !skill || !placement?.skillIds?.includes(skillId)) {
+			return { problem: 'That is not taught here.' }
+		}
+		const taughtClasses = (character.classes ?? []).flatMap((c) =>
+			placement.classIds?.includes(c.classId)
+				? (classes.get(c.classId) ?? [])
+				: [],
+		)
+		const price = unitPrice(skill, placement.priceAdjustment)
+		const problem = skillRefusal(character, skillId, taughtClasses, price)
+		if (problem) return { problem }
+		const paid = price && pay(character, price)
+		if (!paid) return { problem: 'Not enough money.' }
+		this.replaceCharacter(withSkill(paid, skillId))
+		game.addLog(`> ${character.name} learns ${skill.name}.`)
+		return { ok: true }
 	}
 
 	public buy(

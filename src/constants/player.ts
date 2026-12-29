@@ -12,6 +12,8 @@ export const DEFAULT_SP = 0
  * ([Combat 22]). Characters created after the tutorial zones start at 0.
  */
 export const STARTING_XP = -500
+/** The party's class points until a quest sets `classPoints` ([Classes 10]). */
+export const STARTING_CLASS_POINTS = 2
 /** A new character's age is rolled between these, inclusive ([Time 10]). */
 export const STARTING_AGE_MIN = 15
 export const STARTING_AGE_MAX = 18

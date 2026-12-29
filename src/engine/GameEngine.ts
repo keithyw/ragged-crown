@@ -194,6 +194,7 @@ export class GameEngine extends BaseGameEngine {
 				s.trade,
 				s.inn,
 				s.tavern,
+				s.trainer,
 				s.openPrompt,
 				s.getPrompt,
 				s.talkPrompt,

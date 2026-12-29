@@ -57,6 +57,8 @@ interface GameState {
 	innRosters: Record<string, PlayerCharacter[]>
 	/** The party is at a barkeep; the tavern menu is open while set ([Merchants 8]). */
 	tavern: TradeSession | null
+	/** The party is at a trainer; the training menu is open while set ([Trainers 12]). */
+	trainer: TradeSession | null
 	/** Rumors heard, by the barkeep placement's `uid`: the rumors' `uid`s. Runtime only. */
 	heardRumors: Record<string, string[]>
 	/** What each placed merchant holds, by placement `uid`. Runtime only. */
@@ -152,6 +154,7 @@ interface GameState {
 	setInn: (inn: TradeSession | null) => void
 	setInnRoster: (uid: string, roster: PlayerCharacter[]) => void
 	setTavern: (tavern: TradeSession | null) => void
+	setTrainer: (trainer: TradeSession | null) => void
 	hearRumor: (uid: string, rumorUid: string) => void
 	setMerchantRuntime: (uid: string, runtime: MerchantRuntime) => void
 	setOpenPrompt: (prompt: OpenPrompt | null) => void
@@ -202,6 +205,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	inn: null,
 	innRosters: {},
 	tavern: null,
+	trainer: null,
 	heardRumors: {},
 	merchantRuntimes: {},
 	talkPrompt: null,
@@ -335,6 +339,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 	setTrade: (trade) => set({ trade }),
 	setInn: (inn) => set({ inn }),
 	setTavern: (tavern) => set({ tavern }),
+	setTrainer: (trainer) => set({ trainer }),
 	hearRumor: (uid, rumorUid) =>
 		set((state) => {
 			const heard = state.heardRumors[uid] ?? []
@@ -395,6 +400,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 			inn: null,
 			innRosters: {},
 			tavern: null,
+			trainer: null,
 			heardRumors: {},
 			merchantRuntimes: {},
 			openPrompt: null,
