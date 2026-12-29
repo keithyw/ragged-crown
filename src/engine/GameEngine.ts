@@ -1736,6 +1736,16 @@ export class GameEngine extends BaseGameEngine {
 			store.addLog('> There is nothing to enter here.')
 			return
 		}
+		// A gated portal stays shut until its conditions pass, whether or not it
+		// leads anywhere yet.
+		const passes = this.interactiveEngine.passesEntry(
+			portal,
+			store.playerPosition,
+			useContentStore.getState(),
+			this.interactionHost(),
+		)
+		if (!passes) return
+
 		const { destination } = portal
 		if (!destination) {
 			store.addLog('> This leads nowhere yet.')
@@ -1755,15 +1765,6 @@ export class GameEngine extends BaseGameEngine {
 		} else {
 			target = destination
 		}
-		// A gated portal stays shut until its conditions pass.
-		const passes = this.interactiveEngine.passesEntry(
-			portal,
-			store.playerPosition,
-			useContentStore.getState(),
-			this.interactionHost(),
-		)
-		if (!passes) return
-
 		const leftFrom = {
 			zoneId: store.currentZone._id,
 			pos: store.playerPosition,

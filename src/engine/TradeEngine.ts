@@ -418,6 +418,12 @@ class TradeEngine {
 		const uid = game.inn?.uid
 		const member = game.party.find((c) => c.id === characterId)
 		if (!uid || !member) return { problem: 'Nobody is at the inn.' }
+		const keepsEveryone = Object.values(game.runtimePlacements).some((stack) =>
+			stack?.some((p) => p.uid === uid && p.noDismiss === true),
+		)
+		if (keepsEveryone) {
+			return { problem: 'Nobody can be left behind here.' }
+		}
 		if (game.party.length <= MIN_PARTY_SIZE) {
 			return { problem: 'The party needs at least one member.' }
 		}
