@@ -21,6 +21,7 @@ import {
 	dayOf,
 	fitsInInventory,
 	gatherCurrency,
+	isRecruit,
 	openRecruits,
 	pay,
 	removeFromInventory,
@@ -412,7 +413,10 @@ class TradeEngine {
 		return useGameStore.getState().innRosters[uid] ?? []
 	}
 
-	/** A party member stays at the inn. The party keeps at least one. */
+	/**
+	 * A party member stays at the inn. The party keeps at least one member, and
+	 * at least one created character ([Merchants 11]).
+	 */
 	public leaveParty(characterId: string): TradeResult {
 		const game = useGameStore.getState()
 		const uid = game.inn?.uid
@@ -427,8 +431,12 @@ class TradeEngine {
 		if (game.party.length <= MIN_PARTY_SIZE) {
 			return { problem: 'The party needs at least one member.' }
 		}
+		const others = game.party.filter((c) => c.id !== characterId)
+		if (!isRecruit(member) && others.every(isRecruit)) {
+			return { problem: 'The party needs a character of your own.' }
+		}
 		game.setInnRoster(uid, [...this.waiting(uid), member])
-		game.setParty(numbered(game.party.filter((c) => c.id !== characterId)))
+		game.setParty(numbered(others))
 		return { ok: true }
 	}
 

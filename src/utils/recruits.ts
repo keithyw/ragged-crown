@@ -6,6 +6,10 @@ import type { Equipment, PlayerCharacter } from '@/types'
 /** Stable, so an NPC already with the party or at an inn isn't offered again. */
 export const recruitId = (npcId: string): string => `npc_${npcId}`
 
+/** An NPC who joined, rather than a character the player created. */
+export const isRecruit = (character: PlayerCharacter): boolean =>
+	character.id.startsWith('npc_')
+
 /**
  * The NPC as a character, with its gear and equipped slots. Blank quality and
  * material stay blank here; they are rolled when the NPC joins.
