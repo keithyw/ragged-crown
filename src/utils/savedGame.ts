@@ -107,6 +107,35 @@ const UPGRADES: ((save: SaveGame, content: UpgradeContent) => SaveGame)[] = [
 			),
 		}
 	},
+	// 3 to 4: recruits who joined before their NPC had XP ([NPCs 11]).
+	(save, { npcs }) => {
+		const classesById = new Map(
+			[...npcs].map(([npcId, npc]) => [recruitId(npcId), npc.classes]),
+		)
+		// Added to what they have earned since joining.
+		const withXp = (c: PlayerCharacter): PlayerCharacter => {
+			const authored = classesById.get(c.id)
+			if (!authored || !c.classes) return c
+			return {
+				...c,
+				classes: c.classes.map((own) => ({
+					...own,
+					xp:
+						own.xp + (authored.find((a) => a.classId === own.classId)?.xp ?? 0),
+				})),
+			}
+		}
+		return {
+			...save,
+			party: save.party.map(withXp),
+			innRosters: Object.fromEntries(
+				Object.entries(save.innRosters).map(([uid, roster]) => [
+					uid,
+					roster.map(withXp),
+				]),
+			),
+		}
+	},
 ]
 
 /** The content an upgrade step may need to look things up in. */
