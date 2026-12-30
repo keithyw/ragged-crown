@@ -9,7 +9,7 @@ import {
 	RESET_STAT,
 	STARTING_CLASS_POINTS,
 } from '@/constants/player'
-import { withHitPointChange } from './stats'
+import { withHitPointChange, withSpellPointChange } from './stats'
 import { bronzeOf, wealth, type Price } from './trade'
 
 // Taking a class and buying skills at a trainer ([Trainers 12], tools DATA-MODEL.md 24.5).
@@ -81,23 +81,26 @@ export const attributeSpread = (
 
 /**
  * The character at level 1 in the class, with the attributes chosen alongside
- * it ([Trainers 5]). Their XP moves into the class, and hit points follow.
+ * it ([Trainers 5]). Their XP moves into the class, and hit and spell points
+ * follow.
  */
 export const withClass = (
 	character: PlayerCharacter,
 	classId: string,
 	classDefs: Map<string, CharacterClass>,
 	attributes = character.attributes,
-): PlayerCharacter =>
-	withHitPointChange(
+): PlayerCharacter => {
+	const taken = {
+		...character,
+		attributes,
+		classes: [{ classId, level: 1, xp: character.xp }],
+	}
+	return withSpellPointChange(
 		character,
-		{
-			...character,
-			attributes,
-			classes: [{ classId, level: 1, xp: character.xp }],
-		},
+		withHitPointChange(character, taken, classDefs),
 		classDefs,
 	)
+}
 
 /**
  * Why this character can't buy this skill, or undefined if they can.

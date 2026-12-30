@@ -106,7 +106,13 @@ const changeStat = (
 		if (change !== 0) {
 			message += ` Max HP ${change > 0 ? 'rises' : 'falls'} by ${Math.abs(change)}.`
 		}
-		return { character: next, message }
+		// A casting attribute moves the spell points too ([Classes 22]).
+		const cast = withSpellPointChange(character, next, classDefs)
+		const spChange = cast.sp.max - character.sp.max
+		if (spChange !== 0) {
+			message += ` Max SP ${spChange > 0 ? 'rises' : 'falls'} by ${Math.abs(spChange)}.`
+		}
+		return { character: cast, message }
 	}
 
 	return undefined
@@ -132,7 +138,10 @@ export const maxHitPoints = (attributes: Attributes): number =>
 const conHpBonus = ({ constitution }: Attributes): number =>
 	tableModifier(ATTRIBUTE_EFFECTS.constitution.hp, constitution)
 
-type ClassDefs = Map<string, Pick<CharacterClass, 'hpPerLevel'>>
+type ClassDefs = Map<
+	string,
+	Pick<CharacterClass, 'hpPerLevel' | 'spPerLevel' | 'spAttribute'>
+>
 
 /**
  * The hit points classes give ([Classes 17], tools DATA-MODEL.md 21.2): each
@@ -173,4 +182,39 @@ export const withHitPointChange = (
 			? clamp(before.hp.current + change, 1, max)
 			: before.hp.current
 	return { ...after, hp: { current, max } }
+}
+
+/**
+ * The spell points classes give ([Classes 22], tools DATA-MODEL.md 21.4): each
+ * level of a casting class is its number plus the bonus of its casting
+ * attribute, from the same table as hit points.
+ */
+export const classSpellPoints = (
+	{ classes = [], attributes }: PlayerCharacter,
+	classDefs: ClassDefs,
+): number =>
+	classes.reduce((sum, c) => {
+		const { spPerLevel, spAttribute } = classDefs.get(c.classId) ?? {}
+		if (!spPerLevel || !spAttribute) return sum
+		const bonus = tableModifier(
+			ATTRIBUTE_EFFECTS.constitution.hp,
+			attributes[spAttribute],
+		)
+		return sum + c.level * Math.max(0, spPerLevel + bonus)
+	}, 0)
+
+/**
+ * `after` with its spell points moved by what its classes are worth over
+ * `before`, so SP typed on a recruit stays.
+ */
+export const withSpellPointChange = (
+	before: PlayerCharacter,
+	after: PlayerCharacter,
+	classDefs: ClassDefs,
+): PlayerCharacter => {
+	const change =
+		classSpellPoints(after, classDefs) - classSpellPoints(before, classDefs)
+	const max = Math.max(0, before.sp.max + change)
+	const current = clamp(before.sp.current + change, 0, max)
+	return { ...after, sp: { current, max } }
 }
