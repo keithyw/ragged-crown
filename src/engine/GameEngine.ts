@@ -139,9 +139,10 @@ export class GameEngine extends BaseGameEngine {
 				createdCharacters: characters.map((c) => upgradeCharacter(c, races)),
 			})
 			useGameStore.getState().setCurrentZone(startingZone)
-			useGameStore.setState({ isMapLoading: false })
 		} catch (e) {
 			console.error(e)
+		} finally {
+			useGameStore.setState({ isMapLoading: false })
 		}
 	}
 

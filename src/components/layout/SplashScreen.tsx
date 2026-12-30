@@ -5,8 +5,11 @@ import { useGameStore } from '@/store/useGameStore'
 
 export const SplashScreen = () => {
 	const setScreen = useGameStore((state) => state.setScreen)
+	const isLoading = useGameStore((state) => state.isMapLoading)
 
 	useEffect(() => {
+		// Loading sets the starting zone and screen, so nothing can start before it.
+		if (isLoading) return
 		const unbind = inputManager.registerHandler((key) => {
 			if (key === 'Enter' || key === ' ') {
 				setScreen('MAIN_MENU')
@@ -16,12 +19,12 @@ export const SplashScreen = () => {
 		})
 
 		return () => unbind()
-	}, [setScreen])
+	}, [setScreen, isLoading])
 
 	return (
 		<div
 			className='flex min-h-screen flex-col items-center justify-between border-4 border-slate-800 bg-slate-950 p-8 font-mono text-slate-100'
-			onClick={() => setScreen('MAIN_MENU')}
+			onClick={() => !isLoading && setScreen('MAIN_MENU')}
 		>
 			{/* Top Header Placeholder */}
 			<div className='pt-12 text-center'>
@@ -46,7 +49,7 @@ export const SplashScreen = () => {
 			{/* Animated Action Prompt */}
 			<div className='pb-12 text-center'>
 				<div className='animate-pulse text-sm font-bold tracking-widest text-slate-300'>
-					[ PRESS ENTER TO START ]
+					{isLoading ? 'LOADING...' : '[ PRESS ENTER TO START ]'}
 				</div>
 				<p className='mt-2 text-[11px] text-slate-600'>
 					Click anywhere or press Space / Enter
