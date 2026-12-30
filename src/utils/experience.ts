@@ -1,4 +1,5 @@
 import type { CharacterClass } from '@shared/types'
+import type { PlayerCharacter } from '@/types'
 
 // The XP chart (tools DATA-MODEL.md 21.1, [Classes 16]).
 
@@ -19,3 +20,33 @@ export const xpForLevel = (
 	}
 	return (total * xpPercent) / 100
 }
+
+/**
+ * The XP still needed for the next level, one figure per class in the order the
+ * character holds them, 0 once ready ([Classes 21]). With no class it is what
+ * is missing to reach 0. A class that can't be looked up has no figure.
+ */
+export const xpToNextLevel = (
+	defs: Map<string, CharacterClass>,
+	{ classes, xp }: PlayerCharacter,
+): (number | undefined)[] => {
+	if (!classes?.length) return [Math.max(0, -xp)]
+	return classes.map((c) => {
+		const def = defs.get(c.classId)
+		return def && Math.max(0, xpForLevel(def, c.level + 1) - c.xp)
+	})
+}
+
+/** `550`, `Ready to level / 105` with two classes. */
+export const nextLevelText = (
+	defs: Map<string, CharacterClass>,
+	character: PlayerCharacter,
+): string =>
+	xpToNextLevel(defs, character)
+		.map((needed) => (needed === 0 ? 'Ready to level' : (needed ?? '?')))
+		.join(' / ')
+
+export const isReadyToLevel = (
+	defs: Map<string, CharacterClass>,
+	character: PlayerCharacter,
+): boolean => xpToNextLevel(defs, character).includes(0)

@@ -1,7 +1,14 @@
 import { STATUS_ABBR, STATUS_LABEL, TEXT } from '@/constants'
 import { useContentStore } from '@/store/useContentStore'
 import type { PlayerCharacter } from '@/types'
-import { cn, classNames, levelText, raceName, statusesOf } from '@/utils'
+import {
+	cn,
+	classNames,
+	isReadyToLevel,
+	levelText,
+	raceName,
+	statusesOf,
+} from '@/utils'
 
 /** More than this and the rest collapse into a +N. */
 const MAX_STATUS_CHIPS = 2
@@ -42,6 +49,11 @@ export const CharacterCard = ({
 					<span className='truncate text-xs font-semibold text-slate-100'>
 						{name}
 					</span>
+					{isReadyToLevel(classes, playerCharacter) && (
+						<span className='shrink-0 text-xs font-bold text-amber-400'>
+							(+)
+						</span>
+					)}
 				</div>
 				<span className='font-mono text-[10px] text-slate-400 capitalize'>
 					Lvl {levelText(playerCharacter)} {raceName(races, raceId)} {charClass}
