@@ -14,7 +14,6 @@ export const CharacterAbilities = ({
 }) => {
 	const races = useContentStore((state) => state.races)
 	const classes = useContentStore((state) => state.classes)
-	const skills = useContentStore((state) => state.skills)
 	const traits = useContentStore((state) => state.traits)
 	const deities = useContentStore((state) => state.deities)
 	const spells = useContentStore((state) => state.spells)
@@ -28,7 +27,6 @@ export const CharacterAbilities = ({
 	])
 
 	const sections: [string, string[]][] = [
-		['Skills', namesOf(skills, character.skills?.map((s) => s.skillId) ?? [])],
 		['Traits', namesOf(traits, [...traitIds])],
 		['Deity', namesOf(deities, [character.deityId ?? ''])],
 		['Prayers', namesOf(spells, character.spellIds ?? [])],

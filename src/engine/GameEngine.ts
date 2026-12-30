@@ -60,6 +60,8 @@ import {
 	maxCastLevel,
 	upgradeCharacter,
 	upgradeSave,
+	withRaisedSkills,
+	type SkillRaises,
 	withoutMissingAdded,
 	withoutMissingItems,
 	hasStatus,
@@ -1609,6 +1611,19 @@ export class GameEngine extends BaseGameEngine {
 		}
 		store.setParty(gatherCurrency(store.party, characterId))
 		store.addLog(`> ${character.name} gathers the party's currency.`)
+		return true
+	}
+
+	/** Makes skill raises permanent ([Classes 19]). There is no undoing it. */
+	public raiseSkills(characterId: string, raises: SkillRaises): boolean {
+		const store = useGameStore.getState()
+		const character = store.party.find((c) => c.id === characterId)
+		const { skills, classes } = useContentStore.getState()
+		const raised =
+			character && withRaisedSkills(character, raises, skills, classes)
+		if (!raised) return false
+		store.setParty(store.party.map((c) => (c.id === raised.id ? raised : c)))
+		store.addLog(`> ${raised.name} improves their skills.`)
 		return true
 	}
 

@@ -18,6 +18,8 @@ export const STARTING_CLASS_POINTS = 2
 export const KEEP_BONUS_POINTS = 24
 export const RESET_STAT = 12
 export const RESET_POINTS = 20
+/** An attribute this high adds a skill point a level to its category ([Classes 19]). */
+export const SKILL_BONUS_STAT = 15
 /** A race's creation limits where it sets none (tools DATA-MODEL.md 15). */
 export const RACE_MIN_STAT = 3
 export const RACE_MAX_STAT = 18

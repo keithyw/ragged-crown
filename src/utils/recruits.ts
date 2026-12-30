@@ -30,6 +30,9 @@ export const npcCharacter = (
 		raceId: npc.raceId,
 		classes: structuredClone(npc.classes),
 		skills: structuredClone(npc.skills),
+		joinLevels: Object.fromEntries(
+			(npc.classes ?? []).map((c) => [c.classId, c.level]),
+		),
 		deityId: npc.deityId,
 		spellIds: structuredClone(npc.spellIds),
 		xp: 0,

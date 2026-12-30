@@ -2,7 +2,7 @@ import { GAME_VERSION } from '@/constants/version'
 import type { ItemDef, Npc, Placement, Race } from '@shared/types'
 import type { PlayerCharacter, SaveGame, ZoneChanges } from '@/types'
 import { upgradeCharacter } from '@/utils/character'
-import { recruitId } from '@/utils/recruits'
+import { isRecruit, recruitId } from '@/utils/recruits'
 import type { PlacementMap } from '@/utils/placements'
 import { zoneChanges } from '@/utils/zoneChanges'
 
@@ -132,6 +132,29 @@ const UPGRADES: ((save: SaveGame, content: UpgradeContent) => SaveGame)[] = [
 				Object.entries(save.innRosters).map(([uid, roster]) => [
 					uid,
 					roster.map(withXp),
+				]),
+			),
+		}
+	},
+	// 4 to 5: recruits who joined before their join levels were kept
+	// ([Classes 19]). Nothing could level up yet, so it is their current level.
+	(save) => {
+		const withLevels = (c: PlayerCharacter): PlayerCharacter =>
+			isRecruit(c)
+				? {
+						...c,
+						joinLevels: Object.fromEntries(
+							(c.classes ?? []).map((own) => [own.classId, own.level]),
+						),
+					}
+				: c
+		return {
+			...save,
+			party: save.party.map(withLevels),
+			innRosters: Object.fromEntries(
+				Object.entries(save.innRosters).map(([uid, roster]) => [
+					uid,
+					roster.map(withLevels),
 				]),
 			),
 		}

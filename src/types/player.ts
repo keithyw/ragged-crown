@@ -1,4 +1,10 @@
-import type { Currency, NpcClass, NpcSkill, Qualifiers } from '@shared/types'
+import type {
+	Currency,
+	NpcClass,
+	NpcSkill,
+	Qualifiers,
+	SkillPointPool,
+} from '@shared/types'
 
 /**
  * A condition on a character or monster ([Combat 21]). Several can be held at
@@ -118,6 +124,10 @@ export interface PlayerCharacter {
 	/** Each with its own level and XP ([NPCs 6]). None = level 0. */
 	classes?: NpcClass[]
 	skills?: NpcSkill[]
+	/** Skill points used up, by pool ([Classes 19]). What is left is worked out. */
+	spentSkillPoints?: Partial<Record<SkillPointPool, number>>
+	/** A recruit's class levels on joining, which earn no skill points. */
+	joinLevels?: Record<string, number>
 	deityId?: string // a deity's _id
 	spellIds?: string[] // known prayers: spells' _ids
 	/** Experience; negative for a starting character ([Combat 22]). */

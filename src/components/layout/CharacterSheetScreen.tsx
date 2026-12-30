@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { GiveCurrencyMenu } from '@/components/inventory/GiveCurrencyMenu'
 import { InventoryPanel } from '@/components/inventory/InventoryPanel'
+import { SkillScreen } from '@/components/party/SkillScreen'
 import {
 	inputManager,
 	getCharacterEngine,
@@ -26,6 +27,8 @@ import {
 	levelText,
 	xpText,
 	raceName,
+	skillPointsLeft,
+	totalSkillPoints,
 	slotOf,
 	statusesOf,
 	nextUseChoice,
@@ -190,6 +193,8 @@ export const CharacterSheetScreen = () => {
 	)
 
 	const [using, setUsing] = useState<UseState>(null)
+	const [showSkills, setShowSkills] = useState(false)
+	const closeSkills = useCallback(() => setShowSkills(false), [])
 
 	// Asks for the next choice a use needs, or runs it once it has them all.
 	const continueUse = useCallback(
@@ -317,6 +322,9 @@ export const CharacterSheetScreen = () => {
 	useEffect(() => {
 		const unbind = inputManager.registerHandler((key, event) => {
 			const k = key.toLowerCase()
+
+			// The skill screen takes every key while it is up.
+			if (showSkills) return false
 
 			if (showDeleteConfirm) {
 				if (k === 'y') {
@@ -458,6 +466,12 @@ export const CharacterSheetScreen = () => {
 				return true
 			}
 
+			if (k === 's') {
+				setShowSkills(true)
+				setNotice('')
+				return true
+			}
+
 			if (context === 'GUILD' && (key === 'Delete' || k === 'x')) {
 				setShowDeleteConfirm(true)
 				return true
@@ -566,6 +580,7 @@ export const CharacterSheetScreen = () => {
 		using,
 		continueUse,
 		pickUseItem,
+		showSkills,
 	])
 
 	const dropEntry =
@@ -612,6 +627,7 @@ export const CharacterSheetScreen = () => {
 		}
 	})
 	const statuses = statusesOf(character)
+	const skillPoints = totalSkillPoints(skillPointsLeft(character, classes))
 
 	// What the Commands panel shows for the current mode.
 	const modeLabel =
@@ -658,12 +674,16 @@ export const CharacterSheetScreen = () => {
 								['T', 'Trade'],
 								['D', 'Drop'],
 								['U', 'Use'],
+								['S', 'Skills'],
 								['E', 'Equip'],
 								['G', 'Give currency'],
 								['P', 'Pool currency'],
 								['X / M / ESC', 'Return to Map'],
 							]
-						: [['ESC', 'Return to Roster']]
+						: [
+								['S', 'Skills'],
+								['ESC', 'Return to Roster'],
+							]
 
 	return (
 		<div className='flex min-h-screen flex-col justify-between border-4 border-slate-800 bg-slate-950 p-8 font-mono text-slate-100'>
@@ -769,6 +789,25 @@ export const CharacterSheetScreen = () => {
 								{xpText(character)}
 							</span>
 						</div>
+						<button
+							type='button'
+							onClick={() => setShowSkills(true)}
+							className={cn(
+								'w-full space-y-1 rounded border p-2 text-left',
+								skillPoints > 0
+									? 'animate-pulse border-amber-400 bg-amber-950/40 shadow-[0_0_12px] shadow-amber-500/60'
+									: 'border-slate-800 bg-slate-950/60 hover:border-slate-600',
+							)}
+						>
+							<span className='flex justify-between'>
+								<span className='text-slate-400'>SKILL POINTS:</span>
+								<span className='font-bold text-amber-400'>{skillPoints}</span>
+							</span>
+							<span className='block text-slate-300'>
+								<span className='mr-1.5 font-bold text-amber-400'>[S]</span>
+								Skills
+							</span>
+						</button>
 					</div>
 
 					<div className='space-y-1.5 pt-2 text-xs'>
@@ -884,6 +923,14 @@ export const CharacterSheetScreen = () => {
 					</div>
 				</div>
 			</div>
+
+			{showSkills && (
+				<SkillScreen
+					character={character}
+					canSpend={context === 'WORLD'}
+					onClose={closeSkills}
+				/>
+			)}
 
 			{give?.step === 'amount' && (
 				<GiveCurrencyMenu
