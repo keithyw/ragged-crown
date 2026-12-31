@@ -29,7 +29,7 @@ export const characterAttackRoll = (
 	classDefs: Map<string, Pick<CharacterClass, 'levelsPerAttackDie'>>,
 ): AttackRoll => {
 	const points = (character.skills ?? []).flatMap((s) =>
-		weapon?.type && skillDefs.get(s.skillId)?.weaponTypes.includes(weapon.type)
+		weapon?.type && skillDefs.get(s.skillId)?.weaponTypes?.includes(weapon.type)
 			? [s.points]
 			: [],
 	)
