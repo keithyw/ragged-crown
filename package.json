@@ -9,6 +9,7 @@
 		"build": "tsc -b && vite build",
 		"lint": "eslint .",
 		"preview": "vite preview",
+		"scenario": "node scenarios/run.mjs",
 		"format": "prettier --write \"**/*.{ts,tsx,json,css}\"",
 		"format:check": "prettier --check \"**/*.{ts,tsx,json,css}\""
 	},

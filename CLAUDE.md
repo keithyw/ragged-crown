@@ -38,6 +38,7 @@ pnpm dev:sandbox      # http://localhost:5174, reads the sandbox API (:8081)
 pnpm exec tsc -b      # type check (the project uses references: tsconfig.app.json, tsconfig.node.json)
 pnpm lint
 pnpm format           # prettier --write over ts, tsx, json, css
+pnpm scenario combat-48  # a card's browser scenarios (scenarios/, needs dev:sandbox)
 ```
 
 Verify changes with `tsc -b` and `pnpm lint`. Both pass cleanly today.
