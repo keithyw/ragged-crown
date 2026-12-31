@@ -16,3 +16,6 @@ export const SKILL_CATEGORIES: {
 		attribute: 'dexterity',
 	},
 ]
+
+/** A skill check rolls one of these per skill level (tools DATA-MODEL.md 17.1). */
+export const SKILL_CHECK_DIE = 8

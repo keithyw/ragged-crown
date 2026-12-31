@@ -6,7 +6,23 @@ import type {
 } from '@shared/types'
 import type { PlayerCharacter } from '@/types'
 import { SKILL_BONUS_STAT } from '@/constants/player'
-import { SKILL_CATEGORIES } from '@/constants/skills'
+import { SKILL_CATEGORIES, SKILL_CHECK_DIE } from '@/constants/skills'
+
+/**
+ * A non-weapon skill check ([Character Skills 14]): one die per level, added
+ * up. It succeeds if the total reaches the target number.
+ */
+export const rollSkillCheck = (
+	level: number,
+	targetNumber: number,
+	rand: () => number = Math.random,
+): { total: number; success: boolean } => {
+	let total = 0
+	for (let i = 0; i < level; i++) {
+		total += Math.floor(rand() * SKILL_CHECK_DIE) + 1
+	}
+	return { total, success: total >= targetNumber }
+}
 
 // Skill points ([Classes 19], tools DATA-MODEL.md 21.3). What a character has
 // earned is worked out from their levels; only what they spent is stored.

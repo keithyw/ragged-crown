@@ -659,7 +659,7 @@ export class GameEngine extends BaseGameEngine {
 			defs,
 			host,
 		)
-		if (need === 'character') {
+		if (need === 'character' || need === 'item') {
 			store.setOpenPrompt({ step: 'character', pos: target })
 			return
 		}
@@ -1034,7 +1034,7 @@ export class GameEngine extends BaseGameEngine {
 			defs,
 			this.interactionHost(),
 		)
-		if (requirement === 'character') {
+		if (requirement === 'item') {
 			if (!chosen.inventory?.length) {
 				store.addLog(`> ${chosen.name} carries nothing.`)
 				return

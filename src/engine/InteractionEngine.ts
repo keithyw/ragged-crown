@@ -6,6 +6,7 @@ import type {
 	DifficultyConfig,
 	EncounterGroup,
 	GiveEntry,
+	Interaction,
 	InteractionType,
 	Kind,
 	MoveResult,
@@ -42,9 +43,12 @@ import {
 	isExhausted,
 	resolveInteraction,
 	conditionLeaves,
+	missingSkill,
 	rollGives,
 	runKey,
+	skillCheckOf,
 } from '@/utils/interactions'
+import { rollSkillCheck } from '@/utils/skills'
 
 /** What the interaction engine reads and changes while it runs. */
 export interface InteractionHost {
@@ -189,22 +193,23 @@ export class InteractionEngine {
 
 	/**
 	 * What a trigger on this cell needs before it can run: `none` (nothing
-	 * there reacts to it), `free` (it can just run) or `character` (a HAS_ITEM
-	 * condition, so a character must be chosen to be checked). [Game 18]
+	 * there reacts to it), `free` (it can just run), `item` (a HAS_ITEM
+	 * condition, so a character must be chosen to be checked, [Game 18]) or
+	 * `character` (only a skill check, which needs who but no item).
 	 */
 	public requirementFor(
 		on: InteractionType,
 		pos: Position,
 		defs: DefLookup,
 		host: InteractionHost,
-	): 'none' | 'free' | 'character' {
+	): 'none' | 'free' | 'character' | 'item' {
 		const found = this.activeInteractions(on, pos, defs, host)
 		if (!found) return 'none'
-		return found.candidates.some((i) =>
-			i.conditions?.flatMap(conditionLeaves).some((c) => c.type === 'HAS_ITEM'),
-		)
-			? 'character'
-			: 'free'
+		const leaves = found.candidates
+			.flatMap((i) => i.conditions ?? [])
+			.flatMap(conditionLeaves)
+		if (leaves.some((c) => c.type === 'HAS_ITEM')) return 'item'
+		return leaves.some((c) => c.type === 'SKILL_CHECK') ? 'character' : 'free'
 	}
 
 	/**
@@ -227,24 +232,30 @@ export class InteractionEngine {
 		if (!found) return false
 		const { top, def, candidates } = found
 
-		const { run, failed } = resolveInteraction(candidates, (c) =>
-			this.conditionPasses(c, host, top, actor, picked),
-		)
+		const check = (c: ConditionLeaf) =>
+			this.conditionPasses(c, host, top, actor, picked)
+		const { run, failed } = resolveInteraction(candidates, check)
+		// Only said to a chosen character: a bump or a talk picks nobody.
+		const lacked = actor && !run ? missingSkill(failed, check) : undefined
 		if (run) {
+			const passed = !actor || this.rollCheck(run, top, actor, host)
+			const actions = passed ? run.actions : (run.failActions ?? [])
 			// Gives are rolled before any action runs. A failed item is left out
 			// on its own; if every one fails, nothing runs and nothing is counted,
 			// the interaction's limit included.
-			const rolled = rollGives(top, run, (key) => host.getRuns(key))
+			const rolled = rollGives(top, { ...run, actions }, (key) =>
+				host.getRuns(key),
+			)
 			if (rolled.nothing) {
 				host.log('> Nothing there!')
 				return true
 			}
 			for (const key of rolled.counted) host.recordRun(key)
-			// Counted when it runs; failed conditions use nothing up.
-			if (run.limit !== undefined) host.recordRun(runKey(top, run))
+			// Counted when it runs; failed conditions and checks use nothing up.
+			if (passed && run.limit !== undefined) host.recordRun(runKey(top, run))
 			// GIVE_ITEMs are pooled and handed out together afterwards.
 			const gives: PoolItem[] = []
-			run.actions.forEach((action, index) => {
+			actions.forEach((action, index) => {
 				this.runAction(action, top, pos, host, gives, rolled.byAction[index], {
 					defs,
 					source: def?.name ?? 'Something',
@@ -253,6 +264,8 @@ export class InteractionEngine {
 			})
 			const pool = buildPool(gives, defs.items)
 			if (pool.length > 0) host.openGivePool(pos, pool)
+		} else if (lacked) {
+			host.log(`> You can't do that without ${this.skillName(lacked)}!`)
 		} else if (picked !== undefined) {
 			host.log('> Cannot use item on this!')
 		} else {
@@ -282,6 +295,43 @@ export class InteractionEngine {
 		return !!run
 	}
 
+	private skillName(skillId: string): string {
+		return useContentStore.getState().skills.get(skillId)?.name ?? 'the skill'
+	}
+
+	/**
+	 * Rolls the check of the interaction about to run and says how it went
+	 * (tools DATA-MODEL 17.1). With no check, or no target number, it passes.
+	 */
+	private rollCheck(
+		interaction: Interaction,
+		placement: Placement,
+		actor: PlayerCharacter,
+		host: InteractionHost,
+	): boolean {
+		const check = skillCheckOf(interaction)
+		if (!check) return true
+		let targetNumber: number | undefined
+		if (check.custom) {
+			const value = placement.customValues?.[check.slot]
+			if (value?.type === 'SKILL_CHECK') targetNumber = value.targetNumber
+		} else {
+			targetNumber = check.targetNumber
+		}
+		const name = this.skillName(check.skillId)
+		if (targetNumber === undefined) {
+			host.log(`> ${name} succeeds!`)
+			return true
+		}
+		const level =
+			actor.skills?.find((s) => s.skillId === check.skillId)?.points ?? 0
+		const { total, success } = rollSkillCheck(level, targetNumber)
+		host.log(
+			`> ${name} ${success ? 'succeeds' : 'fails'}! (${total} vs ${targetNumber})`,
+		)
+		return success
+	}
+
 	// A flag is set once it has a value other than false.
 	private isFlagSet(
 		host: InteractionHost,
@@ -305,6 +355,9 @@ export class InteractionEngine {
 		picked?: string,
 	): boolean | undefined {
 		switch (condition.type) {
+			// Having the skill passes; the roll comes once the row is picked.
+			case 'SKILL_CHECK':
+				return !!actor?.skills?.some((s) => s.skillId === condition.skillId)
 			case 'FLAG_SET':
 				return this.isFlagSet(
 					host,

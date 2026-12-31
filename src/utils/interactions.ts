@@ -170,6 +170,33 @@ export const resolveInteraction = (
 	return { failed }
 }
 
+/** The interaction's skill check, if it has one (tools DATA-MODEL 17.1). */
+export const skillCheckOf = (interaction: Interaction) =>
+	interaction.conditions
+		?.flatMap(conditionLeaves)
+		.find((c) => c.type === 'SKILL_CHECK')
+
+/**
+ * The skill that alone kept an interaction from running: the check of the
+ * first failed one whose other conditions all pass.
+ */
+export const missingSkill = (
+	failed: Interaction[],
+	check: LeafCheck,
+): string | undefined => {
+	const blocked = failed.find(
+		(i) =>
+			skillCheckOf(i) &&
+			i.conditions?.every((c) =>
+				passesCondition(
+					c,
+					(leaf) => leaf.type === 'SKILL_CHECK' || check(leaf),
+				),
+			),
+	)
+	return blocked && skillCheckOf(blocked)?.skillId
+}
+
 /**
  * What to tell the player when nothing ran (DATA-MODEL 4.7): one failing
  * interaction shows its `hint`; several show the object's description.

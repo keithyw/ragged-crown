@@ -42,6 +42,8 @@ export const checkUseCondition = (
 				: countCarried(user, condition.itemId) >= condition.amount
 		// These read a placement, which a carried item doesn't have (flags are
 		// the placement's own, [Interactions 17]). Nor does it read the party.
+		// The tools refuse a skill check on an item's use.
+		case 'SKILL_CHECK':
 		case 'FLAG_SET':
 		case 'ENCOUNTER_BEATEN':
 		case 'NPC_IN_PARTY':
